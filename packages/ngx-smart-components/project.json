@@ -41,9 +41,10 @@
       "executor": "@nx/eslint:lint"
     },
     "storybook": {
+      "continuous": true,
       "executor": "@storybook/angular:start-storybook",
       "options": {
-        "port": 4400,
+        "port": 4200,
         "configDir": "packages/ngx-smart-components/.storybook",
         "browserTarget": "ngx-smart-components:build-storybook",
         "compodoc": false
@@ -72,12 +73,13 @@
     "test-storybook": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "test-storybook -c packages/ngx-smart-components/.storybook --url=http://localhost:4400"
+        "command": "test-storybook -c packages/ngx-smart-components/.storybook --url=http://localhost:4200"
       }
     },
     "static-storybook": {
       "executor": "@nx/web:file-server",
       "dependsOn": ["build-storybook"],
+      "continuous": true,
       "options": {
         "buildTarget": "ngx-smart-components:build-storybook",
         "staticFilePath": "dist/storybook/ngx-smart-components",
