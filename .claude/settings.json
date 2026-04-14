@@ -1,6 +1,5 @@
 {
   "enabledPlugins": {
-    "lz-advisor@lz-advisor-claude-plugins": true,
     "nx@nx-claude-plugins": true
   },
   "extraKnownMarketplaces": {
