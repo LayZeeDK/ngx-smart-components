@@ -33,6 +33,8 @@
     "@oxc-project/runtime": "^0.115.0",
     "@playwright/test": "^1.36.0",
     "@schematics/angular": "~21.2.0",
+    "@compodoc/compodoc": "^1.2.1",
+    "@storybook/addon-docs": "10.3.5",
     "@storybook/angular": "10.3.5",
     "@storybook/test-runner": "0.24.3",
     "@swc-node/register": "~1.11.1",

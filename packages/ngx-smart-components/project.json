@@ -47,7 +47,15 @@
         "port": 4200,
         "configDir": "packages/ngx-smart-components/.storybook",
         "browserTarget": "ngx-smart-components:build-storybook",
-        "compodoc": false
+        "compodoc": true,
+        "compodocArgs": [
+          "-p",
+          "packages/ngx-smart-components/tsconfig.lib.json",
+          "-e",
+          "json",
+          "-d",
+          "packages/ngx-smart-components"
+        ]
       },
       "configurations": {
         "ci": {
@@ -57,12 +65,20 @@
     },
     "build-storybook": {
       "executor": "@storybook/angular:build-storybook",
-      "outputs": ["{options.outputDir}"],
+      "outputs": ["{options.outputDir}", "{projectRoot}/documentation.json"],
       "options": {
         "outputDir": "dist/storybook/ngx-smart-components",
         "configDir": "packages/ngx-smart-components/.storybook",
         "browserTarget": "ngx-smart-components:build-storybook",
-        "compodoc": false
+        "compodoc": true,
+        "compodocArgs": [
+          "-p",
+          "packages/ngx-smart-components/tsconfig.lib.json",
+          "-e",
+          "json",
+          "-d",
+          "packages/ngx-smart-components"
+        ]
       },
       "configurations": {
         "ci": {

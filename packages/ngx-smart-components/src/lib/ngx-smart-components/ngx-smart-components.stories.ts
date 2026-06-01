@@ -5,13 +5,16 @@ import { expect } from 'storybook/test';
 const meta: Meta<NgxSmartComponents> = {
   component: NgxSmartComponents,
   title: 'NgxSmartComponents',
+  tags: ['autodocs'],
 };
 export default meta;
 
 type Story = StoryObj<NgxSmartComponents>;
 
 export const Primary: Story = {
-  args: {},
+  args: {
+    label: 'Hello',
+  },
 };
 
 export const Heading: Story = {
