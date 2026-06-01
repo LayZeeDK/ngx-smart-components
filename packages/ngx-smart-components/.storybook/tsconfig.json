@@ -11,7 +11,6 @@
     "../src/**/*.stories.jsx",
     "../src/**/*.stories.tsx",
     "../src/**/*.stories.mdx",
-    "../documentation.json",
     "*.js",
     "*.ts"
   ]

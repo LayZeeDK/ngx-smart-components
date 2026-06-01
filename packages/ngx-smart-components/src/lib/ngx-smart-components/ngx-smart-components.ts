@@ -12,7 +12,11 @@ import {
 @Component({
   selector: 'smart-ngx-smart-components',
   imports: [],
-  template: `<p>NgxSmartComponents works!</p>`,
+  template: `
+    <p>NgxSmartComponents works!</p>
+    <p>{{ label() }}</p>
+    <button type="button" (click)="activated.emit()">Activate</button>
+  `,
   styles: `
     :host {
       display: block;

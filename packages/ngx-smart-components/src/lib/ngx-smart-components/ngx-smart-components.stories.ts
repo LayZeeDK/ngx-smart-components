@@ -15,6 +15,9 @@ export const Primary: Story = {
   args: {
     label: 'Hello',
   },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Hello')).toBeTruthy();
+  },
 };
 
 export const Heading: Story = {
