@@ -22,8 +22,13 @@ export const Primary: Story = {
 
 export const WithActivated: Story = {
   args: {
+    label: 'Test',
     activated: fn(),
   },
+  render: (args) => ({
+    props: args,
+    template: `<smart-ngx-smart-components (activated)="activated()" [label]="label"></smart-ngx-smart-components>`,
+  }),
   play: async ({ args, canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: /activate/i }));
     await expect(args.activated).toHaveBeenCalledTimes(1);
@@ -33,6 +38,8 @@ export const WithActivated: Story = {
 export const Heading: Story = {
   args: {},
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/NgxSmartComponents works!/gi)).toBeTruthy();
+    await expect(
+      canvas.getByText(/NgxSmartComponents works!/gi),
+    ).toBeInTheDocument();
   },
 };
