@@ -16,7 +16,7 @@ export const Primary: Story = {
     label: 'Hello',
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Hello')).toBeTruthy();
+    await expect(canvas.getByText('Hello')).toBeInTheDocument();
   },
 };
 
