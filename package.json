@@ -11,6 +11,7 @@
     "build-storybook": "npm exec nx build-storybook ngx-smart-components",
     "test-storybook": "npm exec nx test-storybook ngx-smart-components",
     "static-storybook": "npm exec nx static-storybook ngx-smart-components",
+    "test-static-storybook": "npm exec nx test-static-storybook ngx-smart-components",
     "release": "npm exec nx release"
   },
   "private": true,
@@ -30,6 +31,7 @@
     "@angular/cli": "~21.2.0",
     "@angular/compiler-cli": "~21.2.0",
     "@angular/language-service": "~21.2.0",
+    "@compodoc/compodoc": "1.2.1",
     "@eslint/js": "^9.8.0",
     "@nx/angular": "22.6.5",
     "@nx/devkit": "22.6.5",
@@ -43,7 +45,6 @@
     "@oxc-project/runtime": "^0.115.0",
     "@playwright/test": "^1.36.0",
     "@schematics/angular": "~21.2.0",
-    "@compodoc/compodoc": "1.2.1",
     "@storybook/addon-docs": "10.3.5",
     "@storybook/angular": "10.3.5",
     "@storybook/test-runner": "0.24.3",
@@ -68,7 +69,8 @@
     "typescript": "~5.9.2",
     "typescript-eslint": "^8.40.0",
     "verdaccio": "^6.3.2",
-    "vitest": "^4.0.8"
+    "vitest": "^4.0.8",
+    "wait-on": "^9.0.10"
   },
   "nx": {
     "includedScripts": []

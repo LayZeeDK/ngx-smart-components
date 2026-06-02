@@ -99,12 +99,24 @@
       "options": {
         "buildTarget": "ngx-smart-components:build-storybook",
         "staticFilePath": "dist/storybook/ngx-smart-components",
-        "spa": true
+        "spa": true,
+        "port": 6006
       },
       "configurations": {
         "ci": {
-          "buildTarget": "ngx-smart-components:build-storybook:ci"
+          "buildTarget": "ngx-smart-components:build-storybook:ci",
+          "port": 6006
         }
+      }
+    },
+    "test-static-storybook": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["static-storybook"],
+      "options": {
+        "command": "wait-on http-get://127.0.0.1:6006 && test-storybook -c packages/ngx-smart-components/.storybook"
+      },
+      "configurations": {
+        "ci": {}
       }
     }
   }
