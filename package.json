@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "start": "npm exec nx storybook ngx-smart-components",
+    "start": "npm run storybook",
     "build": "npm exec nx build ngx-smart-components",
     "test": "npm exec nx test ngx-smart-components",
     "lint": "npm exec nx lint ngx-smart-components",
