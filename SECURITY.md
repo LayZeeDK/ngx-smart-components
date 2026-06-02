@@ -96,11 +96,12 @@ build, unit tests, and Playwright story tests. No publish job exists yet.
   (current major is 7.x).
 - **Status:** Accepted -- no exploit path in this project.
 - **Review date:** 2026-06-02
-- **Rationale:** No `.github/workflows` CI configuration exists and no
-  `HTTPS_PROXY` environment variable references appear in any tracked file.
-  The SSRF-adjacent risk requires `HTTPS_PROXY` to be set to internal
-  endpoints, which is absent from this setup. Revisit if a CI pipeline or
-  proxy configuration is introduced.
+- **Rationale:** A CI pipeline (`.github/workflows/ci.yml`) now exists using
+  GitHub-hosted `ubuntu-latest` runners. Those runners do not set `HTTPS_PROXY`
+  in their standard environment, so the SSRF-adjacent vector in
+  `wait-on -> axios -> https-proxy-agent@5.0.1` remains unreachable. Risk stays
+  accepted. Note: if this workflow is ever moved to self-hosted runners or
+  GHES with a proxy configuration, re-evaluate.
 
 ## Mitigated Risks
 

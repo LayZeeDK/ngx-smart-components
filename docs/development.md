@@ -7,7 +7,7 @@
 
 ## Prerequisites
 
-- **Node.js >= 20** (required by `wait-on@9`)
+- **Node.js >= 24** (see [`.node-version`](../.node-version): `lts/krypton`; CI pins the same version -- see [`docs/github/workflows/ci.md`](github/workflows/ci.md))
 - **npm >= 10**
 
 ```sh

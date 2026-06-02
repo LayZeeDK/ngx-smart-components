@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+# Minimal token scope - this workflow only reads code
+permissions:
+  contents: read
+  actions: read  # Required by nrwl/nx-set-shas to query workflow run history
+
+# Cancel in-progress runs for the same ref when a new push arrives
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Derive SHAs for nx affected
+        uses: nrwl/nx-set-shas@38457b511e60ee4e1da09255b658e480748a1af4 # v5.0.1
+
+      - name: Check formatting (pull request -- affected files only)
+        if: github.event_name == 'pull_request'
+        run: npm exec nx format:check --base=$NX_BASE --head=$NX_HEAD
+
+      - name: Check formatting (push to main -- all files)
+        if: github.event_name == 'push'
+        run: npm exec nx format:check --all
+
+      - name: Lint, build, test (pull request)
+        if: github.event_name == 'pull_request'
+        run: npm exec nx affected -t lint build test
+
+      - name: Lint, build, test (push to main)
+        if: github.event_name == 'push'
+        run: npm exec nx run-many -t lint build test
+
+  storybook:
+    name: Storybook (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Derive SHAs for nx affected
+        if: github.event_name == 'pull_request'
+        uses: nrwl/nx-set-shas@38457b511e60ee4e1da09255b658e480748a1af4 # v5.0.1
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build Storybook (pull request)
+        # Warms the local (job-ephemeral) Nx cache; provides isolated build-failure signal.
+        if: github.event_name == 'pull_request'
+        run: npm exec nx affected -t build-storybook --configuration=ci
+
+      - name: Build Storybook (push to main)
+        if: github.event_name == 'push'
+        run: npm exec nx run-many -t build-storybook --configuration=ci
+
+      - name: Test static Storybook (pull request)
+        # static-storybook:ci calls nx run build-storybook:ci via execFileSync -- cache hit from Build step above.
+        if: github.event_name == 'pull_request'
+        run: npm exec nx affected -t test-static-storybook --configuration=ci
+
+      - name: Test static Storybook (push to main)
+        if: github.event_name == 'push'
+        run: npm exec nx run-many -t test-static-storybook --configuration=ci
