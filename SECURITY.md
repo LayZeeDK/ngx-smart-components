@@ -27,7 +27,8 @@ scoped to the developer machine and CI/CD build environment.
 
 ## CI Pipeline Security Notes
 
-No CI pipeline currently exists. When one is added:
+A CI pipeline (`.github/workflows/ci.yml`) was added covering format check, lint,
+build, unit tests, and Playwright story tests. No publish job exists yet.
 
 - **GitHub-hosted runners** are ephemeral, single-tenant VMs: the entire
   filesystem -- including `tmp/local-registry/storage` -- is destroyed after each
@@ -36,6 +37,11 @@ No CI pipeline currently exists. When one is added:
 - **GHSA-fv7c-fp4j-7gwp** (arbitrary code gen in `@babel/plugin-transform-modules-systemjs`)
   is mitigated by the Nx 22.7.5 upgrade + npm overrides pin (see F7). No
   residual escalation risk for fork-PR CI builds on this advisory.
+- **Future publish job** -- when a release/publish workflow is added, run
+  `/security-review` against it before merging. Key surfaces to review:
+  `NPM_TOKEN` secret scope and lifetime, `id-token: write` OIDC permissions
+  if using Trusted Publishing, and the blast radius of a compromised publish
+  token given this package is distributed on npm.
 
 ## Accepted Risks
 
