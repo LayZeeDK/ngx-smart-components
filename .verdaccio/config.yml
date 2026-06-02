@@ -1,6 +1,8 @@
 # path to a directory with all packages
 storage: ../tmp/local-registry/storage
 
+listen: 127.0.0.1:4873
+
 # a list of other known repositories we can talk to
 uplinks:
   npmjs:
