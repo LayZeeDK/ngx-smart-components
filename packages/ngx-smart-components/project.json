@@ -111,6 +111,7 @@
       "configurations": {
         "ci": {
           "buildTarget": "ngx-smart-components:build-storybook:ci",
+          "host": "127.0.0.1",
           "port": 6006
         }
       }
