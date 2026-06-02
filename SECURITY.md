@@ -25,6 +25,18 @@ Storybook, Compodoc, and Nx. There is no production web server, no user
 authentication, and no sensitive data handling. All findings below are
 scoped to the developer machine and CI/CD build environment.
 
+## CI Pipeline Security Notes
+
+No CI pipeline currently exists. When one is added:
+
+- **GitHub-hosted runners** are ephemeral, single-tenant VMs: the entire
+  filesystem -- including `tmp/local-registry/storage` -- is destroyed after each
+  job. This closes the A08 shadow-publish-survives risk and the A01
+  multi-tenancy concern for the local registry.
+- **GHSA-fv7c-fp4j-7gwp escalates** if CI runs `build-storybook` on untrusted
+  fork PRs. Complete the Nx 22.6.5 -> 22.7.5 upgrade (see
+  `plans/address-security-findings.plan.md`) before enabling fork-PR CI builds.
+
 ## Accepted Risks
 
 ### F1 -- @compodoc/live-server MODERATE advisory (http-auth)
@@ -42,7 +54,38 @@ scoped to the developer machine and CI/CD build environment.
   the live-server becomes reachable and this finding must be re-triaged. Any
   PR that modifies `compodocArgs` must confirm this flag remains present.
 
+### F6 -- Verdaccio no-auth with $all access (local supply-chain chain)
+
+- **Vector:** A01 (no-auth write) + A08 (proxy shadow-resolution) compose into a
+  local supply-chain poisoning vector: a malicious co-resident process publishes
+  a tarball under a legitimate package name; the e2e install step then pulls the
+  attacker's version instead of the real one.
+- **Status:** Accepted -- loopback binding + ephemeral storage make the chain
+  unreachable in practice.
+- **Reachability rationale:** The registry is loopback-bound (`[::1]:4873`);
+  exploiting it requires existing local code execution. The `clear: true`
+  executor default wipes `tmp/local-registry/storage` on each start. No-auth is
+  standard practice for loopback-only ephemeral dev registries.
+- **Note:** When a CI pipeline is added using GitHub-hosted runners, the
+  ephemeral-VM model closes both concerns: the entire filesystem is destroyed
+  after each job (no storage persistence) and each VM is single-tenant (no
+  co-resident code). See the CI Pipeline Security Notes section.
+
 ## Mitigated Risks
+
+### F5 -- Verdaccio local registry binding (loopback hardening)
+
+- **Vector:** `verdaccio@6.5.0` started with no `listen` field configured. On
+  some platforms the default can resolve to `0.0.0.0`, exposing the
+  unauthenticated registry on the local network.
+- **Fix:** Added `listen: localhost:4873` to `.verdaccio/config.yml` and
+  `"listenAddress": "localhost"` to the `@nx/js:verdaccio` executor options in
+  `project.json`. Live verification confirmed the registry binds to `[::1]:4873`
+  (loopback only) on this platform.
+- **Files:** `.verdaccio/config.yml`, `project.json`
+- **Commits:** `2a45fcf`, `679f442`, `c960e91`
+- **Residual risk:** `access: $all` / `publish: $all` allows any local process
+  to write to the registry. Accepted: see F6.
 
 ### F2 -- documentation.json imported without shape validation (Nx remote cache injection)
 
