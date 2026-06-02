@@ -100,7 +100,6 @@
     },
     "static-storybook": {
       "executor": "@nx/web:file-server",
-      "dependsOn": ["build-storybook"],
       "continuous": true,
       "options": {
         "buildTarget": "ngx-smart-components:build-storybook",
