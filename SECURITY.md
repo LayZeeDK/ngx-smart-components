@@ -33,9 +33,9 @@ No CI pipeline currently exists. When one is added:
   filesystem -- including `tmp/local-registry/storage` -- is destroyed after each
   job. This closes the A08 shadow-publish-survives risk and the A01
   multi-tenancy concern for the local registry.
-- **GHSA-fv7c-fp4j-7gwp escalates** if CI runs `build-storybook` on untrusted
-  fork PRs. Complete the Nx 22.6.5 -> 22.7.5 upgrade (see
-  `plans/address-security-findings.plan.md`) before enabling fork-PR CI builds.
+- **GHSA-fv7c-fp4j-7gwp** (arbitrary code gen in `@babel/plugin-transform-modules-systemjs`)
+  is mitigated by the Nx 22.7.5 upgrade + npm overrides pin (see F7). No
+  residual escalation risk for fork-PR CI builds on this advisory.
 
 ## Accepted Risks
 
@@ -71,7 +71,43 @@ No CI pipeline currently exists. When one is added:
   after each job (no storage persistence) and each VM is single-tenant (no
   co-resident code). See the CI Pipeline Security Notes section.
 
+## Accepted Risks (npm audit -- not actionable)
+
+### F8 -- wait-on dual versions
+
+- **Chain:** Root has `wait-on@9.0.10`; `@storybook/test-runner@0.24.3` nests
+  `wait-on@7.2.0` via `jest-process-manager` (`^7.2.0` range).
+- **Status:** Accepted -- not deduplicatable; fix must come from upstream.
+- **Rationale:** `npm dedupe` cannot collapse the two versions because the
+  version ranges diverge. The nested `7.2.0` is pinned by
+  `jest-process-manager`. No known exploitable vulnerability in either version.
+  Revisit when `@storybook/test-runner` bumps `jest-process-manager`.
+
+### F9 -- https-proxy-agent@5.0.1 (old major)
+
+- **Chain:** `wait-on@9.0.10` -> `axios@1.16.1` -> `https-proxy-agent@5.0.1`
+  (current major is 7.x).
+- **Status:** Accepted -- no exploit path in this project.
+- **Rationale:** No `.github/workflows` CI configuration exists and no
+  `HTTPS_PROXY` environment variable references appear in any tracked file.
+  The SSRF-adjacent risk requires `HTTPS_PROXY` to be set to internal
+  endpoints, which is absent from this setup. Revisit if a CI pipeline or
+  proxy configuration is introduced.
+
 ## Mitigated Risks
+
+### F7 -- @babel/plugin-transform-modules-systemjs GHSA-fv7c-fp4j-7gwp (High)
+
+- **Vector:** `@babel/plugin-transform-modules-systemjs@7.12.0-7.29.0` generates
+  arbitrary code when compiling attacker-controlled module input. CWE-94/843.
+  Transitive dep via `@nx/angular` -> `@angular-devkit/build-angular` ->
+  `@babel/preset-env` and via `@compodoc/compodoc` -> `@babel/preset-env`.
+- **Fix:** Upgraded `@nx/*` + `nx` from 22.6.5 to 22.7.5 using `nx migrate`.
+  Added `"overrides": {"@babel/plugin-transform-modules-systemjs": ">=7.29.7"}`
+  to `package.json` to force all transitive instances to the patched version
+  (installed: `7.29.7` on all three dependency paths).
+- **Commit:** `1a6dc7f`
+- **Verified:** `npm audit` no longer reports GHSA-fv7c-fp4j-7gwp.
 
 ### F5 -- Verdaccio local registry binding (loopback hardening)
 
