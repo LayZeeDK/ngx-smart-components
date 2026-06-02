@@ -90,7 +90,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["storybook"],
       "options": {
-        "command": "wait-on http-get://127.0.0.1:4200/iframe.html --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:4200"
+        "command": "wait-on http-get://localhost:4200/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://localhost:4200"
       },
       "configurations": {
         "ci": {}
