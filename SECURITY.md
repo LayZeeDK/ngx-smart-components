@@ -78,6 +78,7 @@ No CI pipeline currently exists. When one is added:
 - **Chain:** Root has `wait-on@9.0.10`; `@storybook/test-runner@0.24.3` nests
   `wait-on@7.2.0` via `jest-process-manager` (`^7.2.0` range).
 - **Status:** Accepted -- not deduplicatable; fix must come from upstream.
+- **Review date:** 2026-06-02
 - **Rationale:** `npm dedupe` cannot collapse the two versions because the
   version ranges diverge. The nested `7.2.0` is pinned by
   `jest-process-manager`. No known exploitable vulnerability in either version.
@@ -88,6 +89,7 @@ No CI pipeline currently exists. When one is added:
 - **Chain:** `wait-on@9.0.10` -> `axios@1.16.1` -> `https-proxy-agent@5.0.1`
   (current major is 7.x).
 - **Status:** Accepted -- no exploit path in this project.
+- **Review date:** 2026-06-02
 - **Rationale:** No `.github/workflows` CI configuration exists and no
   `HTTPS_PROXY` environment variable references appear in any tracked file.
   The SSRF-adjacent risk requires `HTTPS_PROXY` to be set to internal
