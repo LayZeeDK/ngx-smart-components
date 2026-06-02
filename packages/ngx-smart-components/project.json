@@ -94,6 +94,7 @@
         "command": "wait-on http-get://127.0.0.1:4200/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:4200"
       },
       "configurations": {
+        // Triggers configuration cascade to storybook:ci via Nx resolveConfiguration
         "ci": {}
       }
     },
@@ -123,6 +124,7 @@
         "command": "wait-on http-get://127.0.0.1:6006/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:6006"
       },
       "configurations": {
+        // Triggers configuration cascade to static-storybook:ci via Nx resolveConfiguration
         "ci": {}
       }
     }
