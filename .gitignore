@@ -53,3 +53,5 @@ __screenshots__/
 storybook-static
 
 packages/ngx-smart-components/documentation.json
+
+.nx/self-healing
