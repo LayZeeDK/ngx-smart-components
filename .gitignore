@@ -48,7 +48,7 @@ Thumbs.db
 .angular
 
 __screenshots__/
-
+.playwright-cli/
 
 storybook-static
 
