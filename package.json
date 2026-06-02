@@ -12,7 +12,7 @@
     "test-storybook": "npm exec nx test-storybook ngx-smart-components",
     "static-storybook": "npm exec nx static-storybook ngx-smart-components",
     "test-static-storybook": "npm exec nx test-static-storybook ngx-smart-components",
-    "release": "npm exec nx release"
+    "release": "npm exec nx release -- --projects=ngx-smart-components"
   },
   "private": true,
   "dependencies": {
