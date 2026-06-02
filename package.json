@@ -2,7 +2,17 @@
   "name": "@ngx-smart-components/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "start": "npm exec nx storybook ngx-smart-components",
+    "build": "npm exec nx build ngx-smart-components",
+    "test": "npm exec nx test ngx-smart-components",
+    "lint": "npm exec nx lint ngx-smart-components",
+    "storybook": "npm exec nx storybook ngx-smart-components",
+    "build-storybook": "npm exec nx build-storybook ngx-smart-components",
+    "test-storybook": "npm exec nx test-storybook ngx-smart-components",
+    "static-storybook": "npm exec nx static-storybook ngx-smart-components",
+    "release": "npm exec nx release"
+  },
   "private": true,
   "dependencies": {
     "@angular/common": "~21.2.0",
