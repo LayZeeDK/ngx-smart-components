@@ -12,6 +12,8 @@
     "test-storybook": "npm exec nx test-storybook ngx-smart-components",
     "static-storybook": "npm exec nx static-storybook ngx-smart-components",
     "test-static-storybook": "npm exec nx test-static-storybook ngx-smart-components",
+    "format": "npm exec nx format:write",
+    "format:check": "npm exec nx format:check",
     "release": "npm exec nx release -- --projects=ngx-smart-components"
   },
   "private": true,
