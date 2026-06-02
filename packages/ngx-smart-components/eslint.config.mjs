@@ -9,7 +9,10 @@ export default [
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     languageOptions: {
       parserOptions: {
-        project: ['packages/ngx-smart-components/tsconfig.*?.json'],
+        project: [
+          'packages/ngx-smart-components/tsconfig.*?.json',
+          'packages/ngx-smart-components/.storybook/tsconfig.json',
+        ],
       },
     },
   },
