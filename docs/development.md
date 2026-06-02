@@ -42,7 +42,7 @@ Commit messages must follow Conventional Commits -- see [Commit conventions](#co
 All targets are defined in [`packages/ngx-smart-components/project.json`](../packages/ngx-smart-components/project.json). Run any target with:
 
 ```sh
-pnpm nx run ngx-smart-components:<target>
+npm exec nx run ngx-smart-components:<target>
 ```
 
 ### build
@@ -57,7 +57,7 @@ Builds the Angular library as an npm-publishable package using ng-packagr. Nx ca
 ```sh
 npm run build
 # or with configuration
-pnpm nx run ngx-smart-components:build:development
+npm exec nx run ngx-smart-components:build:development
 ```
 
 ### test
@@ -130,7 +130,7 @@ Runs Playwright-based story tests via `@storybook/test-runner` against the live 
 ```sh
 npm run test-storybook
 # CI variant:
-pnpm nx run ngx-smart-components:test-storybook:ci
+npm exec nx run ngx-smart-components:test-storybook:ci
 ```
 
 ### test-static-storybook
@@ -145,7 +145,7 @@ Same Playwright-based test suite as `test-storybook` but runs against the pre-bu
 ```sh
 npm run test-static-storybook
 # CI variant:
-pnpm nx run ngx-smart-components:test-static-storybook:ci
+npm exec nx run ngx-smart-components:test-static-storybook:ci
 ```
 
 ### nx-release-publish
@@ -192,8 +192,8 @@ Both run `@storybook/test-runner` (Playwright) and execute the `play` functions 
 In CI, use the `:ci` configuration to suppress verbose output:
 
 ```sh
-pnpm nx run ngx-smart-components:test-storybook:ci
-pnpm nx run ngx-smart-components:test-static-storybook:ci
+npm exec nx run ngx-smart-components:test-storybook:ci
+npm exec nx run ngx-smart-components:test-static-storybook:ci
 ```
 
 ## Commit conventions
@@ -249,7 +249,7 @@ Both `storybook` and `build-storybook` pass `compodocArgs: ["-e", "json", "-d", 
 ### Story tests against the dev server
 
 ```sh
-pnpm nx run ngx-smart-components:test-storybook:ci
+npm exec nx run ngx-smart-components:test-storybook:ci
 ```
 
 Nx starts `storybook:ci` (quiet output) as a continuous background task. `wait-on` polls `http://127.0.0.1:4200/index.json` every second until Storybook responds or the 180-second timeout elapses. `@storybook/test-runner` then runs Playwright against the live server. Nx terminates the dev server when the test process exits, whether the tests pass or fail.
@@ -257,7 +257,7 @@ Nx starts `storybook:ci` (quiet output) as a continuous background task. `wait-o
 ### Story tests against the static build
 
 ```sh
-pnpm nx run ngx-smart-components:test-static-storybook:ci
+npm exec nx run ngx-smart-components:test-static-storybook:ci
 ```
 
 The `static-storybook:ci` executor triggers `build-storybook:ci`. If `build-storybook:ci` outputs are cached (no source changes), Nx restores them in milliseconds and skips the Webpack compile. The file server then serves `dist/storybook/ngx-smart-components/` on port 6006. `wait-on` polls `/index.json`, and the test runner runs against the static site.
