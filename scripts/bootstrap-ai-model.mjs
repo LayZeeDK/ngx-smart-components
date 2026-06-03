@@ -57,13 +57,12 @@ function seedLocalState(profileDir, flags) {
   }
 
   const localStatePath = path.join(profileDir, 'Local State');
-  const localState = fs.existsSync(localStatePath)
-    ? JSON.parse(fs.readFileSync(localStatePath, 'utf8'))
-    : {};
-
-  localState.browser = localState.browser ?? {};
-  localState.browser.enabled_labs_experiments = flags;
-  localState.internal_only_uis_enabled = true;
+  const localState = {
+    browser: {
+      enabled_labs_experiments: flags,
+    },
+    internal_only_uis_enabled: true,
+  };
 
   fs.writeFileSync(localStatePath, JSON.stringify(localState, null, 2), 'utf8');
 }

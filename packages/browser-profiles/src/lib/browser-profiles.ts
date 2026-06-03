@@ -75,14 +75,12 @@ export function seedLocalState(profile: BrowserProfile): void {
   }
 
   const localStatePath = path.join(profile.profileDir, 'Local State');
-  const localState: Record<string, unknown> = fs.existsSync(localStatePath)
-    ? (JSON.parse(fs.readFileSync(localStatePath, 'utf8')) as Record<string, unknown>)
-    : {};
-
-  const browser = (localState['browser'] as Record<string, unknown> | undefined) ?? {};
-  browser['enabled_labs_experiments'] = profile.flags;
-  localState['browser'] = browser;
-  localState['internal_only_uis_enabled'] = true;
+  const localState = {
+    browser: {
+      enabled_labs_experiments: profile.flags,
+    },
+    internal_only_uis_enabled: true,
+  };
 
   fs.writeFileSync(localStatePath, JSON.stringify(localState, null, 2), 'utf8');
 }
