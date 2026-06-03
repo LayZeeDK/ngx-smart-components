@@ -100,3 +100,312 @@ jobs:
       - name: Test static Storybook (push to main)
         if: github.event_name == 'push'
         run: npm exec nx run-many -t test-static-storybook --configuration=ci
+
+  build-chrome-image:
+    name: Build Chrome Beta Docker image
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    # Scoped to this job only -- all other jobs retain workflow-level contents: read, actions: read (C1)
+    permissions:
+      packages: write
+      contents: read
+    timeout-minutes: 30
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+
+      - name: Compute image tag
+        id: tag
+        run: |
+          PLAYWRIGHT_VERSION=$(node -e "const l=require('./package-lock.json'); console.log(l.packages['node_modules/playwright']?.version ?? l.packages['node_modules/@playwright/test']?.version)")
+          NODE_VERSION=$(cat .node-version | sed 's/lts\///')
+          DOCKERFILE_HASH=$(sha256sum .github/docker/Dockerfile | awk '{print $1}' | head -c 12)
+          IMAGE="ghcr.io/${{ github.repository }}/playwright-chrome-beta"
+          TAG="${PLAYWRIGHT_VERSION}-node${NODE_VERSION}-${DOCKERFILE_HASH}"
+          echo "image=${IMAGE}" >> $GITHUB_OUTPUT
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "full=${IMAGE}:${TAG}" >> $GITHUB_OUTPUT
+
+      - name: Check if image already exists
+        id: check
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.full }}" > /dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Log in to GHCR
+        if: steps.check.outputs.exists == 'false'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        if: steps.check.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Chrome Beta image
+        if: steps.check.outputs.exists == 'false'
+        id: build
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v7
+        with:
+          context: .
+          file: .github/docker/Dockerfile
+          target: chrome-beta
+          push: true
+          tags: ${{ steps.tag.outputs.full }}
+          build-args: |
+            PLAYWRIGHT_VERSION=${{ steps.playwright.outputs.version }}
+            NODE_VERSION=${{ steps.node.outputs.version }}
+          # Reads only trusted main-scoped layers (C3); writes only on push (C2)
+          cache-from: type=gha,scope=main
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=main' || '' }}
+
+      - name: Output existing image digest
+        if: steps.check.outputs.exists == 'true'
+        id: existing
+        run: |
+          DIGEST=$(docker manifest inspect "${{ steps.tag.outputs.full }}" --verbose | jq -r '.Descriptor.digest // .config.Digest')
+          echo "digest=${DIGEST}" >> $GITHUB_OUTPUT
+          echo "image=${{ steps.tag.outputs.image }}" >> $GITHUB_OUTPUT
+
+  test-chrome:
+    name: Test (Chrome Beta)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: build-chrome-image
+    timeout-minutes: 45
+    # Use immutable digest -- not :latest (C2)
+    container:
+      image: ${{ needs.build-chrome-image.outputs.image }}@${{ needs.build-chrome-image.outputs.digest }}
+      options: --shm-size=2gb --user 1001  # --shm-size replaces --ipc=host per CIS 5.16 (I1)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore AI model cache
+        id: model-cache
+        uses: actions/cache@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/chrome-beta
+          key: chrome-beta-test-v1-run${{ github.run_number }}
+          restore-keys: |
+            chrome-beta-test-v1-run
+            chrome-beta-test-v1
+
+      - name: Bootstrap AI model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          node scripts/bootstrap-ai-model.mjs \
+            --browser chrome-beta \
+            --profile .playwright-profiles/chrome-beta \
+            --timeout 600000
+
+      - name: Run tests (Chrome Beta)
+        run: xvfb-run --auto-servernum npm exec nx -- test-chrome ngx-smart-components
+
+      - name: Save AI model cache
+        if: always()
+        uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/chrome-beta
+          key: chrome-beta-test-v1-run${{ github.run_number }}
+
+  test-edge:
+    name: Test (Edge Dev)
+    runs-on: windows-11-arm
+    if: github.event_name == 'push'
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Edge Dev
+        run: npx playwright install msedge-dev --with-deps
+
+      - name: Restore AI model cache
+        # Restore only on push -- skip on PR to prevent PR-writable cache poisoning (I2)
+        if: github.event_name == 'push'
+        id: model-cache
+        uses: actions/cache@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/msedge-dev
+          key: msedge-dev-test-edge-v1-run${{ github.run_number }}
+          restore-keys: |
+            msedge-dev-test-edge-v1-run
+            msedge-dev-test-edge-v1
+
+      - name: Verify model cache integrity
+        if: steps.model-cache.outputs.cache-hit == 'true'
+        run: sha256sum -c .playwright-profiles/msedge-dev/model.sha256
+        shell: bash
+
+      - name: Bootstrap AI model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          node scripts/bootstrap-ai-model.mjs `
+            --browser msedge-dev `
+            --profile .playwright-profiles/msedge-dev `
+            --timeout 600000 `
+            --perf-param 3
+
+      - name: Run tests (Edge Dev)
+        run: npm exec nx -- test-edge ngx-smart-components
+
+      - name: Generate model cache integrity manifest
+        if: always()
+        run: sha256sum .playwright-profiles/msedge-dev/**/*.bin > .playwright-profiles/msedge-dev/model.sha256
+        shell: bash
+
+      - name: Save AI model cache
+        if: always()
+        uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/msedge-dev
+          key: msedge-dev-test-edge-v1-run${{ github.run_number }}
+
+  storybook-chrome:
+    name: Storybook (Chrome Beta)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    needs: build-chrome-image
+    timeout-minutes: 45
+    container:
+      image: ${{ needs.build-chrome-image.outputs.image }}@${{ needs.build-chrome-image.outputs.digest }}
+      options: --shm-size=2gb --user 1001
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore AI model cache
+        id: model-cache
+        uses: actions/cache@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/chrome-beta
+          key: chrome-beta-storybook-v1-run${{ github.run_number }}
+          restore-keys: |
+            chrome-beta-storybook-v1-run
+            chrome-beta-storybook-v1
+
+      - name: Bootstrap AI model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          node scripts/bootstrap-ai-model.mjs \
+            --browser chrome-beta \
+            --profile .playwright-profiles/chrome-beta \
+            --timeout 600000
+
+      - name: Build Storybook
+        run: npm exec nx run-many -t build-storybook --configuration=ci
+
+      - name: Run Storybook AI story tests (Chrome Beta)
+        run: xvfb-run --auto-servernum npm exec nx run-many -t test-static-storybook-chrome --configuration=ci
+
+      - name: Save AI model cache
+        if: always()
+        uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/chrome-beta
+          key: chrome-beta-storybook-v1-run${{ github.run_number }}
+
+  storybook-edge:
+    name: Storybook (Edge Dev)
+    runs-on: windows-11-arm
+    if: github.event_name == 'push'
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Edge Dev
+        run: npx playwright install msedge-dev --with-deps
+
+      - name: Restore AI model cache
+        if: github.event_name == 'push'
+        id: model-cache
+        uses: actions/cache@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/msedge-dev
+          key: msedge-dev-storybook-v1-run${{ github.run_number }}
+          restore-keys: |
+            msedge-dev-storybook-v1-run
+            msedge-dev-storybook-v1
+
+      - name: Verify model cache integrity
+        if: steps.model-cache.outputs.cache-hit == 'true'
+        run: sha256sum -c .playwright-profiles/msedge-dev/model.sha256
+        shell: bash
+
+      - name: Bootstrap AI model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          node scripts/bootstrap-ai-model.mjs `
+            --browser msedge-dev `
+            --profile .playwright-profiles/msedge-dev `
+            --timeout 600000 `
+            --perf-param 3
+
+      - name: Build Storybook
+        run: npm exec nx run-many -t build-storybook --configuration=ci
+
+      - name: Run Storybook AI story tests (Edge Dev)
+        run: npm exec nx run-many -t test-static-storybook-edge --configuration=ci
+
+      - name: Generate model cache integrity manifest
+        if: always()
+        run: sha256sum .playwright-profiles/msedge-dev/**/*.bin > .playwright-profiles/msedge-dev/model.sha256
+        shell: bash
+
+      - name: Save AI model cache
+        if: always()
+        uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
+        with:
+          path: .playwright-profiles/msedge-dev
+          key: msedge-dev-storybook-v1-run${{ github.run_number }}

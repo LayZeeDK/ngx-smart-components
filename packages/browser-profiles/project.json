@@ -1,0 +1,7 @@
+{
+  "name": "browser-profiles",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/browser-profiles/src",
+  "projectType": "library",
+  "tags": []
+}

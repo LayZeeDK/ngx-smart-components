@@ -49,6 +49,7 @@ Thumbs.db
 
 __screenshots__/
 .playwright-cli/
+.playwright-profiles/
 
 storybook-static
 

@@ -15,7 +15,8 @@
     "skipDefaultLibCheck": true,
     "baseUrl": ".",
     "paths": {
-      "ngx-smart-components": ["packages/ngx-smart-components/src/index.ts"]
+      "ngx-smart-components": ["packages/ngx-smart-components/src/index.ts"],
+      "@ngx-smart-components/browser-profiles": ["packages/browser-profiles/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

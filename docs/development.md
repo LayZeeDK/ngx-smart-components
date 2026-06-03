@@ -16,24 +16,65 @@ cd ngx-smart-components
 npm install
 ```
 
+## Browser AI test setup
+
+The `test`, `test-chrome`, and `test-edge` targets run in real browser instances (Chrome Beta and Edge Dev) with on-device AI models. These require one-time setup before first run.
+
+### Install browser channels
+
+```sh
+# Install Chrome Beta
+npx playwright install chrome-beta
+
+# Install Edge Dev
+npx playwright install msedge-dev
+```
+
+### Bootstrap on-device AI models
+
+The first run on a new machine or a fresh profile directory must download the on-device model (Gemini Nano for Chrome Beta, Phi-4-mini for Edge Dev). This can take 12-48 minutes depending on network speed and hardware.
+
+```sh
+# Chrome Beta (Gemini Nano)
+node scripts/bootstrap-ai-model.mjs \
+  --browser chrome-beta \
+  --profile .playwright-profiles/chrome-beta \
+  --timeout 600000
+
+# Edge Dev (Phi-4-mini)
+node scripts/bootstrap-ai-model.mjs \
+  --browser msedge-dev \
+  --profile .playwright-profiles/msedge-dev \
+  --timeout 600000 \
+  --perf-param 3
+```
+
+The script seeds the browser profile with AI feature flags, launches the browser with a persistent context, and triggers the model download if needed. The profile directories (`.playwright-profiles/`) are gitignored -- they hold downloaded model weights (hundreds of MB to several GB) and must not be committed.
+
+### Warmup on first test run
+
+`packages/ngx-smart-components/browser-warmup.ts` runs automatically as a Vitest setup file on the first test execution after bootstrap. It calls `LanguageModel.availability()` and creates a warmup session if the model is available, allowing ONNX Runtime compilation state to persist for subsequent test files.
+
 Installed versions: **Nx 22.6.5**, **Storybook 10.3.5**, **Angular 21.2**. See [`package.json`](../package.json) for the full dependency list.
 
 ## Quick start
 
 Each npm script is a thin wrapper that delegates to `npm exec nx <target> ngx-smart-components`.
 
-| Script                          | Purpose                                                    | See                                        |
-| ------------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
-| `npm start`                     | Start Storybook dev server (alias for `npm run storybook`) | [Storybook -- Development](#development-1) |
-| `npm run build`                 | Build the library for publishing                           | [build](#build)                            |
-| `npm run test`                  | Run unit tests                                             | [test](#test)                              |
-| `npm run lint`                  | Run ESLint                                                 | [lint](#lint)                              |
-| `npm run storybook`             | Start Storybook dev server on port 4200                    | [Storybook -- Development](#development-1) |
-| `npm run build-storybook`       | Build Storybook to `dist/storybook/`                       | [build-storybook](#build-storybook)        |
-| `npm run test-storybook`        | Run story tests against live dev server                    | [Storybook -- Story tests](#story-tests)   |
-| `npm run static-storybook`      | Serve pre-built Storybook on port 6006                     | [static-storybook](#static-storybook)      |
-| `npm run test-static-storybook` | Run story tests against static build                       | [Storybook -- Story tests](#story-tests)   |
-| `npm run release`               | Cut a release with `nx release`                            | [nx-release-publish](#nx-release-publish)  |
+| Script                               | Purpose                                                           | See                                             |
+| ------------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------- |
+| `npm start`                          | Start Storybook dev server (alias for `npm run storybook`)        | [Storybook -- Development](#development-1)      |
+| `npm run build`                      | Build the library for publishing                                  | [build](#build)                                 |
+| `npm run test`                       | Run unit tests (Chrome Beta + Edge Dev, requires model bootstrap) | [test](#test)                                   |
+| `npm run lint`                       | Run ESLint                                                        | [lint](#lint)                                   |
+| `npm run storybook`                  | Start Storybook dev server on port 4200                           | [Storybook -- Development](#development-1)      |
+| `npm run build-storybook`            | Build Storybook to `dist/storybook/`                              | [build-storybook](#build-storybook)             |
+| `npm run test-storybook`             | Run story tests against live dev server                           | [Storybook -- Story tests](#story-tests)        |
+| `npm run static-storybook`           | Serve pre-built Storybook on port 6006                            | [static-storybook](#static-storybook)           |
+| `npm run test-static-storybook`      | Run story tests against static build                              | [Storybook -- Story tests](#story-tests)        |
+| `npm run test-static-storybook-chrome` | Run AI-tagged story tests in Chrome Beta                        | [Storybook -- Story tests](#story-tests)        |
+| `npm run test-static-storybook-edge` | Run AI-tagged story tests in Edge Dev                             | [Storybook -- Story tests](#story-tests)        |
+| `npm run release`                    | Cut a release with `nx release`                                   | [nx-release-publish](#nx-release-publish)       |
 
 Commit messages must follow Conventional Commits -- see [Commit conventions](#commit-conventions).
 
@@ -62,13 +103,45 @@ npm exec nx run ngx-smart-components:build:development
 
 ### test
 
-- **Executor:** `@nx/angular:unit-test` (Vitest-angular runner)
+- **Executor:** `@angular/build:unit-test`
+- **Runner config:** `packages/ngx-smart-components/vitest.config.mts`
+- **Browsers:** Chrome Beta (Gemini Nano) + Edge Dev (Phi-4-mini), both headed
+- **`fileParallelism`:** disabled (parallel file execution causes race conditions on model state)
+- **`retry`:** 0 (a retry re-launches the browser and re-warms the on-device model -- 12-48 min on ARM64)
 - **Cached:** yes
 
-Runs unit tests with Vitest via the Angular test runner. Test files follow the `*.spec.ts` convention.
+Runs unit tests with Vitest Browser Mode in real Chrome Beta and Edge Dev browsers via `@vitest/browser-playwright`. Both browser instances use persistent contexts so the on-device AI model download state survives between runs. Requires Chrome Beta and Edge Dev installed with pre-warmed models -- see [Browser AI test setup](#browser-ai-test-setup).
 
 ```sh
 npm run test
+```
+
+### test-chrome
+
+- **Executor:** `@angular/build:unit-test`
+- **Runner config:** `packages/ngx-smart-components/vitest.config.chrome.mts`
+- **Browser:** Chrome Beta (Gemini Nano)
+- **Profile:** `.playwright-profiles/chrome-beta` (cached in CI)
+- **Cached:** yes
+
+Runs unit tests in Chrome Beta only. Use when debugging Chrome-specific AI behaviour.
+
+```sh
+npm exec nx test-chrome ngx-smart-components
+```
+
+### test-edge
+
+- **Executor:** `@angular/build:unit-test`
+- **Runner config:** `packages/ngx-smart-components/vitest.config.edge.mts`
+- **Browser:** Edge Dev (Phi-4-mini)
+- **Profile:** `.playwright-profiles/msedge-dev` (cached in CI)
+- **Cached:** yes
+
+Runs unit tests in Edge Dev only. Use when debugging Edge-specific AI behaviour.
+
+```sh
+npm exec nx test-edge ngx-smart-components
 ```
 
 ### lint
@@ -180,14 +253,18 @@ Builds Storybook to a static site and serves it locally. Use this to review the 
 
 ### Story tests
 
-Two modes:
+Four modes:
 
-| Command                         | Server                      | Use when                           |
-| ------------------------------- | --------------------------- | ---------------------------------- |
-| `npm run test-storybook`        | Live dev server (port 4200) | Fast iteration during development  |
-| `npm run test-static-storybook` | Static build (port 6006)    | Validating the production artifact |
+| Command                                | Server                      | Use when                                              |
+| -------------------------------------- | --------------------------- | ----------------------------------------------------- |
+| `npm run test-storybook`               | Live dev server (port 4200) | Fast iteration during development                     |
+| `npm run test-static-storybook`        | Static build (port 6006)    | Validating the production artifact                    |
+| `npm run test-static-storybook-chrome` | Static build (port 6006)    | AI stories in Chrome Beta (Gemini Nano)               |
+| `npm run test-static-storybook-edge`   | Static build (port 6006)    | AI stories in Edge Dev (Phi-4-mini)                   |
 
-Both run `@storybook/test-runner` (Playwright) and execute the `play` functions defined in each story file. The dev-server mode skips the build step; the static mode builds first (or hits the Nx cache) then tests the result.
+All four run `@storybook/test-runner` (Playwright) and execute the `play` functions defined in each story file. The dev-server mode skips the build step; the static modes build first (or hit the Nx cache) then test the result.
+
+The `-chrome` and `-edge` variants require pre-warmed models -- see [Browser AI test setup](#browser-ai-test-setup). They use `--includeTags ai` to run only stories tagged `@ai`.
 
 In CI, use the `:ci` configuration to suppress verbose output:
 
@@ -239,6 +316,32 @@ When Nx runs `test-storybook:ci`, it uses `resolveConfiguration` to cascade the 
 The same applies to `test-static-storybook:ci`: the empty `ci: {}` causes Nx to run `static-storybook:ci`, which overrides `buildTarget` to `ngx-smart-components:build-storybook:ci` (also quiet).
 
 Without the `ci: {}` entries, running either target with `--configuration=ci` would fail with "configuration not found", and the cascade to the server dependency's `:ci` configuration would not occur.
+
+### Browser AI test architecture
+
+#### `fileParallelism: false`
+
+Vitest's parallel file execution opens multiple browser pages on the same persistent context, causing race conditions on model state. Disabled to serialize file execution so ONNX Runtime compilation state remains stable across files.
+
+#### `retry: 0`
+
+A test retry re-launches the browser and re-warms the on-device model (12-48 minutes on ARM64). Retries are disabled to prevent CI step timeout overruns.
+
+#### Persistent browser profile
+
+`persistentContext: profileDir` in each Vitest browser instance lets the on-device model download state survive between test runs. Without it, the model re-downloads on every run. The profile directory is cached in CI.
+
+#### Chrome Beta / Edge Dev channels
+
+These pre-release channels use separate profile directories (`.playwright-profiles/chrome-beta`, `.playwright-profiles/msedge-dev`), preventing interference with the developer's own Chrome and Edge installations and their session state.
+
+#### Split CI runners
+
+Chrome Beta runs on Ubuntu + Docker (`xvfb-run` for headed mode). Edge Dev runs on `windows-11-arm` because the Edge Phi-4-mini AI stack is ARM64-native and does not run reliably under x64 emulation on `windows-latest`.
+
+#### `PLAYWRIGHT_DISABLE_FEATURES` override is load-bearing
+
+Playwright injects a `--disable-features` arg that includes `OptimizationHints`, which disables the on-device model system entirely. This exact string must appear in `ignoreDefaultArgs` and be replaced with the same list minus `OptimizationHints`. Omitting it causes all AI APIs to return `undefined` even with the correct `--enable-features` flags.
 
 ### Compodoc `-e json -d packages/ngx-smart-components`
 

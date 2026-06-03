@@ -53,6 +53,7 @@ Commit messages not following this convention will be requested to change during
    ```sh
    npx nx affected -t test lint
    ```
+   Browser AI tests (`test-chrome`, `test-edge`) require Chrome Beta and Edge Dev with pre-warmed models -- see [Browser AI test setup](docs/development.md#browser-ai-test-setup) in `docs/development.md` before running them locally.
 4. Keep PRs focused -- one logical change per PR.
 5. Story tests must pass:
    ```sh

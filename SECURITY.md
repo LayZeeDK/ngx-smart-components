@@ -21,14 +21,16 @@ Do not open a public GitHub issue for security vulnerabilities.
 
 This repository contains an Angular component library and its Storybook
 documentation setup. The security surface is exclusively dev-tooling:
-Storybook, Compodoc, and Nx. There is no production web server, no user
-authentication, and no sensitive data handling. All findings below are
-scoped to the developer machine and CI/CD build environment.
+Storybook, Compodoc, and Nx. The scope now also includes the browser-automation
+runtime: Docker-hosted Chrome Beta (GHCR image), ARM64-native Edge Dev, and
+on-device AI model download/storage (`.playwright-profiles/`). There is no
+production web server, no user authentication, and no sensitive data handling.
+All findings below are scoped to the developer machine and CI/CD build environment.
 
 ## CI Pipeline Security Notes
 
-A CI pipeline (`.github/workflows/ci.yml`) was added covering format check, lint,
-build, unit tests, and Playwright story tests. No publish job exists yet.
+A CI pipeline (`.github/workflows/ci.yml`) covers format check, lint, build, unit
+tests, and Playwright story tests. No publish job exists yet.
 
 - **GitHub-hosted runners** are ephemeral, single-tenant VMs: the entire
   filesystem -- including `tmp/local-registry/storage` -- is destroyed after each
@@ -42,6 +44,25 @@ build, unit tests, and Playwright story tests. No publish job exists yet.
   `NPM_TOKEN` secret scope and lifetime, `id-token: write` OIDC permissions
   if using Trusted Publishing, and the blast radius of a compromised publish
   token given this package is distributed on npm.
+
+### Browser AI CI Jobs (build-chrome-image, test-chrome, test-edge, storybook-chrome, storybook-edge)
+
+- `packages: write` is scoped to the `build-chrome-image` job only; all other
+  jobs retain `contents: read, actions: read` (C1).
+- `build-chrome-image` runs only on `push` events; `cache-to` is additionally
+  gated on push; Docker layer cache reads are restricted to `scope=main` (C2+C3).
+- Downstream jobs reference the built image by immutable SHA256 digest, not
+  `:latest` (C2).
+- Base image, `docker/build-push-action`, and `actions/cache` are SHA-pinned
+  to commit hashes (I3).
+- `test-chrome` and `storybook-chrome` use `--shm-size=2gb` instead of
+  `--ipc=host` (CIS Benchmark 5.16; I1).
+- Model-weight cache is restored only on `push` events; SHA256 manifest is
+  verified immediately after restoration and generated before saving (I2).
+- `bootstrap-ai-model.mjs` rejects `--extra-arg` values matching
+  `--remote-debugging-*`, `--no-sandbox`, and `--disable-web-security` (S1).
+- Future: when a release/publish workflow is added for the GHCR image, run
+  `/security-review` before merging.
 
 ## Accepted Risks
 
@@ -103,7 +124,98 @@ build, unit tests, and Playwright story tests. No publish job exists yet.
   accepted. Note: if this workflow is ever moved to self-hosted runners or
   GHES with a proxy configuration, re-evaluate.
 
+## Accepted Risks (Browser AI -- conditional)
+
+### S2 -- Background-networking and component-update flags conditionally absent [A05]
+
+- **Vector:** `AI_IGNORE_DEFAULT_ARGS` removes `--disable-background-networking`
+  and `--disable-component-update` from Playwright defaults. These flags are
+  re-added to launch args in `browser-profiles.ts` and the `.cjs` configs;
+  however, empirical testing is required to confirm neither flag blocks on-device
+  model download.
+- **Status:** Conditional -- both flags re-added pending empirical verification.
+  If either flag must be removed after testing, update this entry to document
+  which flag was removed and why the residual background-networking or
+  component-update exposure is acceptable for the CI runner environment
+  (GitHub-hosted, isolated VM, no sensitive data).
+- **Note:** Re-evaluate when the AI model bootstrapping process is validated on
+  a cold `windows-11-arm` runner with the flags present. The full mitigation
+  (both flags present) maintains the security posture equivalent to Playwright's
+  defaults minus `OptimizationHints`. The conditional acceptance is bounded and
+  observable: a test run either succeeds (flags compatible with model download)
+  or fails (model unavailable), with no silent degradation.
+
 ## Mitigated Risks
+
+### C1 -- `packages: write` workflow-level escalation [A01 Broken Access Control]
+
+- **Vector:** Adding GHCR push (`packages: write`) at workflow level would have
+  granted registry-write access to `verify` and `storybook` jobs on every PR.
+- **Fix:** `permissions: packages: write` scoped to `build-chrome-image` job only;
+  workflow-level remains `contents: read, actions: read`.
+- **Files:** `.github/workflows/ci.yml`
+- **Date:** 2026-06-03
+
+### C2 -- `build-chrome-image` PR trigger + `:latest` mutable image tag [A01+A08]
+
+- **Vector:** `build-chrome-image` running on `pull_request` combined with
+  `cache-to: type=gha` would have let a PR write attacker-controlled Docker layers
+  into the shared GHA layer cache; `:latest` delivered them to downstream jobs.
+- **Fix:** Job-level `if: github.event_name == 'push'` gate; `cache-to` additionally
+  gated on push; downstream image referenced by immutable SHA256 digest.
+- **Files:** `.github/workflows/ci.yml`
+- **Date:** 2026-06-03
+
+### C3 -- `cache-from: type=gha` reads PR-written Docker layers [A08]
+
+- **Vector:** Even with a gated `cache-to`, `cache-from: type=gha` (no scope)
+  would restore any PR-branch layer entry into the `push`-triggered build.
+- **Fix:** `cache-from: type=gha,scope=main` restricts reads to the trusted
+  main-scoped cache only.
+- **Files:** `.github/workflows/ci.yml`
+- **Date:** 2026-06-03
+
+### I1 -- `--ipc=host` removes Docker IPC namespace isolation (CIS Benchmark 5.16) [A05]
+
+- **Vector:** `options: --ipc=host` in `test-chrome` and `storybook-chrome`
+  containers removed IPC namespace isolation between the Chrome process and the
+  GitHub Actions runner VM host.
+- **Fix:** Replaced with `--shm-size=2gb`, which allocates a private `/dev/shm`
+  for Chrome without sharing the host IPC namespace.
+- **Files:** `.github/workflows/ci.yml`
+- **Date:** 2026-06-03
+
+### I2 -- Model-weight cache PR-writable with no integrity check [A08]
+
+- **Vector:** Progressive restore keys (`msedge-dev-test-edge-v1-run`,
+  `msedge-dev-test-edge-v1`) were writable from PR-triggered runs with no SHA256
+  verification. Tampered AI model weights produce attacker-controlled inference
+  results written to the public job summary.
+- **Fix:** Cache restore gated on `push` events only; SHA256 manifest generated
+  at save time and verified before tests on restore.
+- **Files:** `.github/workflows/ci.yml`
+- **Date:** 2026-06-03
+
+### I3 -- Unpinned supply-chain components (base image, Docker action, cache action) [A06]
+
+- **Vector:** `FROM ubuntu:24.04` (no digest), `docker/build-push-action` (mutable
+  tag), `actions/cache@v4` (mutable tag) were vulnerable to silent repoint attacks.
+- **Fix:** All three pinned to immutable SHA256/commit hashes. Base image placeholder
+  `<digest>` in Dockerfile must be resolved at implementation time via
+  `docker pull ubuntu:24.04 && docker images --digests`.
+- **Files:** `.github/docker/Dockerfile`, `.github/workflows/ci.yml`
+- **Date:** 2026-06-03
+
+### S1 -- `--extra-arg` CLI injection into browser launch [A03]
+
+- **Vector:** `bootstrap-ai-model.mjs` forwarded `--extra-arg` values directly
+  to `chromium.launchPersistentContext()` with no validation. If a future
+  `workflow_dispatch` input fed user-controlled values, flags like
+  `--remote-debugging-port=0` or `--no-sandbox` could be injected.
+- **Fix:** Allowlist added; `--remote-debugging-*`, `--no-sandbox`, and
+  `--disable-web-security` are explicitly rejected with a clear error message.
+- **Files:** `scripts/bootstrap-ai-model.mjs`
+- **Date:** 2026-06-03
 
 ### F7 -- @babel/plugin-transform-modules-systemjs GHSA-fv7c-fp4j-7gwp (High)
 
