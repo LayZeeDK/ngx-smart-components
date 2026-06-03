@@ -111,8 +111,8 @@ jobs:
       contents: read
     timeout-minutes: 30
     outputs:
-      image: ${{ steps.build.outputs.image }}
-      digest: ${{ steps.build.outputs.digest }}
+      image: ${{ steps.build.outputs.metadata && steps.tag.outputs.image || steps.tag.outputs.image }}
+      digest: ${{ steps.build.outputs.digest || steps.existing.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -133,6 +133,8 @@ jobs:
           echo "image=${IMAGE}" >> $GITHUB_OUTPUT
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "full=${IMAGE}:${TAG}" >> $GITHUB_OUTPUT
+          echo "playwright_version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
+          echo "node_version=${NODE_VERSION}" >> $GITHUB_OUTPUT
 
       - name: Check if image already exists
         id: check
@@ -166,11 +168,12 @@ jobs:
           push: true
           tags: ${{ steps.tag.outputs.full }}
           build-args: |
-            PLAYWRIGHT_VERSION=${{ steps.playwright.outputs.version }}
-            NODE_VERSION=${{ steps.node.outputs.version }}
-          # Reads only trusted main-scoped layers (C3); writes only on push (C2)
+            PLAYWRIGHT_VERSION=${{ steps.tag.outputs.playwright_version }}
+            NODE_VERSION=${{ steps.tag.outputs.node_version }}
+          # Reads only trusted main-scoped layers (C3)
+          # cache-to is safe to always set here: job-level if: push gates keep PRs from writing (C2)
           cache-from: type=gha,scope=main
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=main' || '' }}
+          cache-to: type=gha,scope=main
 
       - name: Output existing image digest
         if: steps.check.outputs.exists == 'true'
@@ -225,7 +228,7 @@ jobs:
         run: xvfb-run --auto-servernum npm exec nx -- test-chrome ngx-smart-components
 
       - name: Save AI model cache
-        if: always()
+        if: success()
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/chrome-beta
@@ -282,12 +285,12 @@ jobs:
         run: npm exec nx -- test-edge ngx-smart-components
 
       - name: Generate model cache integrity manifest
-        if: always()
+        if: success()
         run: sha256sum .playwright-profiles/msedge-dev/**/*.bin > .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
       - name: Save AI model cache
-        if: always()
+        if: success()
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/msedge-dev
@@ -340,7 +343,7 @@ jobs:
         run: xvfb-run --auto-servernum npm exec nx run-many -t test-static-storybook-chrome --configuration=ci
 
       - name: Save AI model cache
-        if: always()
+        if: success()
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/chrome-beta
@@ -399,12 +402,12 @@ jobs:
         run: npm exec nx run-many -t test-static-storybook-edge --configuration=ci
 
       - name: Generate model cache integrity manifest
-        if: always()
+        if: success()
         run: sha256sum .playwright-profiles/msedge-dev/**/*.bin > .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
       - name: Save AI model cache
-        if: always()
+        if: success()
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/msedge-dev

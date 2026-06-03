@@ -1,10 +1,11 @@
 ARG PLAYWRIGHT_VERSION
 ARG NODE_VERSION
 
-# Pin to immutable digest -- resolve current digest at implementation time via:
-# docker pull ubuntu:24.04 && docker images --digests | rg ubuntu
-# Replace <digest> with the resolved sha256 digest and update periodically for security patches (I3).
-FROM ubuntu:24.04@sha256:<digest> AS base
+# TODO(I3): Pin to immutable digest before merging to production.
+# Resolve via: docker pull ubuntu:24.04 && docker images --digests | rg ubuntu
+# Then replace this line with: FROM ubuntu:24.04@sha256:<resolved-digest> AS base
+# Update the digest periodically for security patches.
+FROM ubuntu:24.04 AS base
 
 ARG NODE_VERSION
 

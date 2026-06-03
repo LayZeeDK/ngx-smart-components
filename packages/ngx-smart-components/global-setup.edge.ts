@@ -1,8 +1,12 @@
 import { allProfiles, setupInstances } from './global-setup.shared';
 
-export async function setup(_globalThis: unknown, provide: (key: string, value: unknown) => void): Promise<void> {
+interface RunnerContext {
+  provide: (key: string, value: unknown) => void;
+}
+
+export async function setup(runner: RunnerContext): Promise<void> {
   setupInstances(
     allProfiles.filter((p) => p.name === 'edge-phi4-mini'),
-    provide,
+    runner,
   );
 }

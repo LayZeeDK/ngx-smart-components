@@ -2,12 +2,14 @@ import { allProfiles, seedLocalState, type BrowserProfile } from '@ngx-smart-com
 
 export { allProfiles };
 
-type ProvideFn = (key: string, value: unknown) => void;
+interface RunnerContext {
+  provide: (key: string, value: unknown) => void;
+}
 
-export function setupInstances(profiles: BrowserProfile[], provide?: ProvideFn): void {
+export function setupInstances(profiles: BrowserProfile[], runner?: RunnerContext): void {
   for (const profile of profiles) {
     seedLocalState(profile);
   }
 
-  provide?.('CI', !!process.env['CI']);
+  runner?.provide('CI', !!process.env['CI']);
 }
