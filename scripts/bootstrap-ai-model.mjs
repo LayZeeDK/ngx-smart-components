@@ -140,10 +140,8 @@ async function main() {
   }
 
   if (values['perf-param'] !== undefined) {
-    const perfParam = parseInt(values['perf-param'], 10);
-
-    if (isNaN(perfParam) || String(perfParam) !== values['perf-param']) {
-      console.error(`Error: --perf-param must be a plain integer. Got: ${values['perf-param']}`);
+    if (!/^\d+$/.test(values['perf-param'])) {
+      console.error(`Error: --perf-param must be a non-negative integer with no leading zeros. Got: ${values['perf-param']}`);
       process.exit(1);
     }
   }
@@ -156,7 +154,7 @@ async function main() {
   const launchArgs = [...config.args, ...extraArgs];
 
   if (values['perf-param'] !== undefined) {
-    launchArgs.push(`--edge-llm-on-device-model-performance-param=${parseInt(values['perf-param'], 10)}`);
+    launchArgs.push(`--edge-llm-on-device-model-performance-param=${values['perf-param']}`);
   }
 
   if (values['disable-gpu']) {

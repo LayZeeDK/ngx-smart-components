@@ -235,10 +235,8 @@ jobs:
       - name: Generate AI model cache integrity manifest
         if: success()
         run: |
-          shopt -s globstar
-          sha256sum .playwright-profiles/chrome-beta/**/*.bin \
-            ".playwright-profiles/chrome-beta/Local State" \
-            > .playwright-profiles/chrome-beta/model.sha256
+          find .playwright-profiles/chrome-beta -type f -not -name 'model.sha256' | sort \
+            | xargs sha256sum > .playwright-profiles/chrome-beta/model.sha256
         shell: bash
 
       - name: Save AI model cache
@@ -301,10 +299,8 @@ jobs:
       - name: Generate model cache integrity manifest
         if: success()
         run: |
-          shopt -s globstar
-          sha256sum .playwright-profiles/msedge-dev/**/*.bin \
-            ".playwright-profiles/msedge-dev/Local State" \
-            > .playwright-profiles/msedge-dev/model.sha256
+          find .playwright-profiles/msedge-dev -type f -not -name 'model.sha256' | sort \
+            | xargs sha256sum > .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
       - name: Save AI model cache
@@ -368,10 +364,8 @@ jobs:
       - name: Generate AI model cache integrity manifest
         if: success()
         run: |
-          shopt -s globstar
-          sha256sum .playwright-profiles/chrome-beta/**/*.bin \
-            ".playwright-profiles/chrome-beta/Local State" \
-            > .playwright-profiles/chrome-beta/model.sha256
+          find .playwright-profiles/chrome-beta -type f -not -name 'model.sha256' | sort \
+            | xargs sha256sum > .playwright-profiles/chrome-beta/model.sha256
         shell: bash
 
       - name: Save AI model cache
@@ -436,10 +430,8 @@ jobs:
       - name: Generate model cache integrity manifest
         if: success()
         run: |
-          shopt -s globstar
-          sha256sum .playwright-profiles/msedge-dev/**/*.bin \
-            ".playwright-profiles/msedge-dev/Local State" \
-            > .playwright-profiles/msedge-dev/model.sha256
+          find .playwright-profiles/msedge-dev -type f -not -name 'model.sha256' | sort \
+            | xargs sha256sum > .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
       - name: Save AI model cache
