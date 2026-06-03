@@ -197,6 +197,50 @@ tests, and Playwright story tests. No publish job exists yet.
   observable: a test run either succeeds (flags compatible with model download)
   or fails (model unavailable), with no silent degradation.
 
+### S5 -- `getLaunchOptions`/`profile.args` dormant injection sink [A04]
+
+- **Vector:** `getLaunchOptions()` (`browser-profiles.ts:69`) spreads `profile.args`
+  directly into Playwright's launch `args` array without an allowlist. This is the
+  same injection shape as S1 (`bootstrap-ai-model.mjs --extra-arg`). If `BrowserProfile`
+  were ever populated from user-controlled or PR-contributor input, flags like
+  `--remote-debugging-port=0` or `--no-sandbox` could be injected.
+  `profile.flags` in `seedLocalState()` carries the same dormant pattern.
+- **Status:** Accepted -- dormant today. All `BrowserProfile` instances are
+  module-level constants in `browser-profiles.ts`; no dynamic/user-controlled path exists.
+- **Review date:** 2026-06-03
+- **Rationale:** SECURITY.md S1 covers `--extra-arg` injection only in `bootstrap-ai-model.mjs`.
+  This entry extends the manifest to cover the same pattern in `browser-profiles.ts`.
+- **Note:** If `BrowserProfile` is ever sourced from dynamic input (e.g., a future
+  `workflow_dispatch` parameter), apply the S1 allowlist pattern: reject
+  `--remote-debugging-*`, `--no-sandbox`, and `--disable-web-security` before
+  passing to `getLaunchOptions`.
+
+### S6 -- `internal_only_uis_enabled: true` exposes Chrome internals [A05]
+
+- **Vector:** `seedLocalState()` (`browser-profiles.ts:85`) writes
+  `internal_only_uis_enabled: true` to Chrome Local State for all test profiles.
+  This enables `chrome://internals/` panels that expose browser internals, AI model
+  state, and debug information not normally visible.
+- **Status:** Accepted -- intentional dev-tooling configuration on ephemeral profiles.
+- **Review date:** 2026-06-03
+- **Rationale:** Only applies to `.playwright-profiles/` directories used during
+  local/CI test runs. Profiles are ephemeral on GitHub-hosted runners (destroyed
+  after each job). No production exposure; enabling `chrome://internals/` is
+  required to inspect AI model provisioning state during development.
+
+### S7 -- Built-in AI `availability()` string literal contract [A04]
+
+- **Pattern:** `isModelReady()` (`availability.ts:17`) tests `availability === 'available'`
+  as a hardcoded string literal. If the Browser Built-in AI specification changes the
+  enum values, the guard silently breaks (always returns false or misidentifies states).
+- **Status:** Accepted -- the literal matches the current WICG spec.
+- **Review date:** 2026-06-03
+- **Rationale:** The W3C/WICG Built-in AI Prompt API specifies `availability()` returns
+  one of `'unavailable' | 'downloadable' | 'downloading' | 'available'`
+  (WICG Built-in AI explainer, `Availability` enum). The `'available'` literal in
+  `isModelReady` is correct. If the spec changes enum values in a future revision,
+  the guard must be updated; consult the WICG explainer before updating.
+
 ## Mitigated Risks
 
 ### C1 -- `packages: write` workflow-level escalation [A01 Broken Access Control]

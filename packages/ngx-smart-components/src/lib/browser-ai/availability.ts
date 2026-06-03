@@ -15,6 +15,7 @@ type SessionLike = {
  * Provisioning belongs to bootstrap-ai-model.mjs, not UI components.
  */
 export function isModelReady(availability: string): boolean {
+  // 'available' per WICG Built-in AI Prompt API Availability enum (see SECURITY.md S7)
   return availability === 'available';
 }
 
