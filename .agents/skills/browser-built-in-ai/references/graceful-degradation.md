@@ -84,6 +84,20 @@ if (session) {
 }
 ```
 
+## Bootstrap and shared model
+
+Per the WICG Built-in AI specification, Summarizer, Writer, Rewriter,
+Translator, and LanguageDetector share the same underlying on-device model as
+LanguageModel. When `LanguageModel` reports `"available"`, the shared model is
+already downloaded and all other APIs backed by the same model should also be
+immediately available without a separate download step.
+
+If your project's bootstrap or CI warm-up script checks only
+`LanguageModel.availability()`, verify empirically that the other APIs you use
+(e.g. `Summarizer.availability()`) also return `"available"` on a machine where
+`LanguageModel` is `"available"`. If they do not, add per-API availability
+checks to your bootstrap script for each additional API.
+
 ## Key behaviors
 
 - Returns `null` on unsupported browsers (global undefined)
