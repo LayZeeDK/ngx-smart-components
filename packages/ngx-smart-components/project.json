@@ -35,6 +35,7 @@
     },
     "build-lib": {
       "executor": "@angular/build:ng-packagr",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
       "options": {
         "project": "packages/ngx-smart-components/ng-package.json",
         "tsConfig": "packages/ngx-smart-components/tsconfig.lib.json"
