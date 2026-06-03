@@ -225,15 +225,16 @@ tests, and Playwright story tests. No publish job exists yet.
 - **Review date:** 2026-06-03
 - **Rationale:** Only applies to `.playwright-profiles/` directories used during
   local/CI test runs. Profiles are ephemeral on GitHub-hosted runners (destroyed
-  after each job). No production exposure; enabling `chrome://internals/` is
-  required to inspect AI model provisioning state during development.
+  after each job). `.playwright-profiles/` is gitignored (`.gitignore:52`); seeded
+  profiles are never committed. No production exposure; enabling `chrome://internals/`
+  is required to inspect AI model provisioning state during development.
 
 ### S7 -- Built-in AI `availability()` string literal contract [A04]
 
 - **Pattern:** `isModelReady()` (`availability.ts:17`) tests `availability === 'available'`
   as a hardcoded string literal. If the Browser Built-in AI specification changes the
   enum values, the guard silently breaks (always returns false or misidentifies states).
-- **Status:** Accepted -- the literal matches the current WICG spec.
+- **Status:** Accepted -- the literal matches the current WICG spec; no action required today.
 - **Review date:** 2026-06-03
 - **Rationale:** The W3C/WICG Built-in AI Prompt API specifies `availability()` returns
   one of `'unavailable' | 'downloadable' | 'downloading' | 'available'`
