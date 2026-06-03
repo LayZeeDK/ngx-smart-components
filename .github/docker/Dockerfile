@@ -1,11 +1,9 @@
 ARG PLAYWRIGHT_VERSION
 ARG NODE_VERSION
 
-# TODO(I3): Pin to immutable digest before merging to production.
-# Resolve via: docker pull ubuntu:24.04 && docker images --digests | rg ubuntu
-# Then replace this line with: FROM ubuntu:24.04@sha256:<resolved-digest> AS base
-# Update the digest periodically for security patches.
-FROM ubuntu:24.04 AS base
+# Pinned to multi-arch manifest-list digest (resolved 2026-06-03).
+# Update periodically for security patches: docker buildx imagetools inspect ubuntu:24.04
+FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS base
 
 ARG NODE_VERSION
 
