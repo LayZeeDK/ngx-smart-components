@@ -33,21 +33,31 @@
         "packageRoot": "dist/{projectRoot}"
       }
     },
+    "build-lib": {
+      "executor": "@angular/build:ng-packagr",
+      "options": {
+        "project": "packages/ngx-smart-components/ng-package.json",
+        "tsConfig": "packages/ngx-smart-components/tsconfig.lib.json"
+      }
+    },
     "test": {
       "executor": "@angular/build:unit-test",
       "options": {
+        "buildTarget": "ngx-smart-components:build-lib",
         "runnerConfig": "packages/ngx-smart-components/vitest.config.mts"
       }
     },
     "test-chrome": {
       "executor": "@angular/build:unit-test",
       "options": {
+        "buildTarget": "ngx-smart-components:build-lib",
         "runnerConfig": "packages/ngx-smart-components/vitest.config.chrome.mts"
       }
     },
     "test-edge": {
       "executor": "@angular/build:unit-test",
       "options": {
+        "buildTarget": "ngx-smart-components:build-lib",
         "runnerConfig": "packages/ngx-smart-components/vitest.config.edge.mts"
       }
     },

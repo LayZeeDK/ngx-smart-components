@@ -1,6 +1,6 @@
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { playwright } from '@vitest/browser-playwright';
-import { allProfiles, getLaunchOptions } from '@ngx-smart-components/browser-profiles';
+import { allProfiles, getLaunchOptions } from '../browser-profiles/src/index';
 import { defineConfig } from 'vitest/config';
 
 const allInstances = allProfiles.map((p) => ({
