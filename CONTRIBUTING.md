@@ -19,7 +19,7 @@ Please read and follow the [Code of Conduct](CODE_OF_CONDUCT.md). All participan
 
 ## Development setup
 
-Requirements: Node.js >= 20, npm >= 10.
+Requirements: Node.js >= 24, npm >= 10.
 
 ```sh
 git clone https://github.com/LayZeeDK/ngx-smart-components.git

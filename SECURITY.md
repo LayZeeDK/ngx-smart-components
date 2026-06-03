@@ -60,7 +60,9 @@ tests, and Playwright story tests. No publish job exists yet.
 - Model-weight cache is restored only on `push` events; SHA256 manifest is
   verified immediately after restoration and generated before saving (I2).
 - `bootstrap-ai-model.mjs` rejects `--extra-arg` values matching
-  `--remote-debugging-*`, `--no-sandbox`, and `--disable-web-security` (S1).
+  `--remote-debugging-*`, `--no-sandbox`, `--disable-web-security`, `--js-flags`,
+  `--renderer-cmd-prefix`, `--browser-subprocess-path`, `--utility-cmd-prefix`,
+  and `--gpu-launcher` (S1).
 - Future: when a release/publish workflow is added for the GHCR image, run
   `/security-review` before merging.
 
@@ -309,8 +311,10 @@ tests, and Playwright story tests. No publish job exists yet.
   to `chromium.launchPersistentContext()` with no validation. If a future
   `workflow_dispatch` input fed user-controlled values, flags like
   `--remote-debugging-port=0` or `--no-sandbox` could be injected.
-- **Fix:** Allowlist added; `--remote-debugging-*`, `--no-sandbox`, and
-  `--disable-web-security` are explicitly rejected with a clear error message.
+- **Fix:** Allowlist added; `--remote-debugging-*`, `--no-sandbox`,
+  `--disable-web-security`, `--js-flags`, `--renderer-cmd-prefix`,
+  `--browser-subprocess-path`, `--utility-cmd-prefix`, and `--gpu-launcher`
+  are explicitly rejected with a clear error message.
 - **Files:** `scripts/bootstrap-ai-model.mjs`
 - **Date:** 2026-06-03
 
