@@ -34,7 +34,7 @@ export function createVitestConfig(options: VitestConfigOptions = {}) {
         enabled: true,
         headless: false,
         instances,
-        trace: process.env['CI'] ? 'on-first-retry' : 'off',
+        trace: process.env['CI'] ? 'retain-on-failure' : 'off',
       },
     },
   });

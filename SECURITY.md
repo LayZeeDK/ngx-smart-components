@@ -174,22 +174,26 @@ tests, and Playwright story tests. No publish job exists yet.
 
 ## Accepted Risks (Browser AI -- conditional)
 
-### S2 -- Background-networking and component-update flags conditionally absent [A05]
+### S2 -- Background-networking, component-update, and field-trial-config flags conditionally absent [A05]
 
-- **Vector:** `AI_IGNORE_DEFAULT_ARGS` removes `--disable-background-networking`
-  and `--disable-component-update` from Playwright defaults. These flags are
-  re-added to launch args in `browser-profiles.ts` and the `.cjs` configs;
-  however, empirical testing is required to confirm neither flag blocks on-device
-  model download.
-- **Status:** Conditional -- both flags re-added pending empirical verification.
-  If either flag must be removed after testing, update this entry to document
-  which flag was removed and why the residual background-networking or
-  component-update exposure is acceptable for the CI runner environment
-  (GitHub-hosted, isolated VM, no sensitive data).
+- **Vector:** `AI_IGNORE_DEFAULT_ARGS` removes three flags from Playwright
+  defaults: `--disable-background-networking`, `--disable-component-update`, and
+  `--disable-field-trial-config`. The first two are re-added to launch args in
+  `browser-profiles.ts` and the `.cjs` configs; empirical testing is required to
+  confirm neither blocks on-device model download. `--disable-field-trial-config`
+  is intentionally NOT re-added: re-adding it blocks on-device model provisioning
+  on some builds.
+- **Status:** Conditional -- `--disable-background-networking` and
+  `--disable-component-update` re-added pending empirical verification.
+  `--disable-field-trial-config` dropped intentionally (see above).
+  If either re-added flag must be removed after testing, update this entry to
+  document which flag was removed and why the residual exposure is acceptable for
+  the CI runner environment (GitHub-hosted, isolated VM, no sensitive data).
 - **Note:** Re-evaluate when the AI model bootstrapping process is validated on
   a cold `windows-11-arm` runner with the flags present. The full mitigation
-  (both flags present) maintains the security posture equivalent to Playwright's
-  defaults minus `OptimizationHints`. The conditional acceptance is bounded and
+  (background-networking and component-update present) maintains the security
+  posture equivalent to Playwright's defaults minus `OptimizationHints` and
+  `--disable-field-trial-config`. The conditional acceptance is bounded and
   observable: a test run either succeeds (flags compatible with model download)
   or fails (model unavailable), with no silent degradation.
 

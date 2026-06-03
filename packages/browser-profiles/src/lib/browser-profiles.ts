@@ -10,8 +10,11 @@ export const DISABLE_FEATURES_WITHOUT_OPT_HINTS =
 // Removing PLAYWRIGHT_DISABLE_FEATURES from Playwright defaults is required because it includes
 // OptimizationHints which disables the on-device model system entirely. We also remove
 // --disable-field-trial-config, --disable-background-networking, and --disable-component-update
-// from defaults because they conflict with AI model provisioning on some builds; they are
-// re-added to each profile's args array below to maintain equivalent security posture (S2).
+// from defaults because they conflict with AI model provisioning on some builds.
+// --disable-background-networking and --disable-component-update are re-added to each profile's
+// args array below to maintain equivalent security posture (S2).
+// --disable-field-trial-config is intentionally NOT re-added: re-adding it blocks on-device
+// model provisioning on some builds (S2).
 export const AI_IGNORE_DEFAULT_ARGS = [
   PLAYWRIGHT_DISABLE_FEATURES,
   '--disable-field-trial-config',

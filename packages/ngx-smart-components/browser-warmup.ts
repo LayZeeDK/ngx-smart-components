@@ -1,3 +1,5 @@
+import { isModelReady } from './src/lib/browser-ai/availability';
+
 export {};
 
 declare global {
@@ -11,7 +13,7 @@ if (!globalThis.__vitest_warmup_done) {
     try {
       const availability = await LanguageModel.availability();
 
-      if (availability === 'available' || availability === 'downloading') {
+      if (isModelReady(availability)) {
         const session = await LanguageModel.create();
         await session.prompt('warmup');
         session.destroy();
