@@ -100,6 +100,24 @@ tests, and Playwright story tests. No publish job exists yet.
 
 ## Accepted Risks (npm audit -- not actionable)
 
+### F10 -- picomatch HIGH advisory (GHSA-3v7f-55p6-f55p, GHSA-c2c7-rcm5-vvqj)
+
+- **Chain:** `@compodoc/compodoc@1.2.1` -> `@compodoc/live-server@1.2.3` ->
+  `chokidar@3.6.0` -> `picomatch@2.3.2`
+- **Advisories:** GHSA-3v7f-55p6-f55p, GHSA-c2c7-rcm5-vvqj (picomatch ReDoS,
+  affects `< 4.0.4`)
+- **Severity:** HIGH (dev dependency only; not present in npm package output)
+- **Status:** Deferred -- fix blocked by upstream API incompatibility.
+- **Review date:** 2026-06-03
+- **Rationale:** The only available fix is upgrading picomatch to `>= 4.0.4`.
+  However, `chokidar@3.x` and `@compodoc/live-server` depend on the picomatch
+  2.x API. A blanket `overrides.picomatch@4.0.4` in `package.json` forces all
+  consumers to 4.x, which breaks `chokidar`'s file-watching functionality used
+  by Compodoc. npm does not support path-scoped overrides. The advisory affects
+  the dev/build tree only and is not reachable from the published npm package.
+  Revisit when `@compodoc/compodoc` releases a version with a picomatch `4.x`-
+  compatible `live-server`.
+
 ### F8 -- wait-on dual versions
 
 - **Chain:** Root has `wait-on@9.0.10`; `@storybook/test-runner@0.24.3` nests

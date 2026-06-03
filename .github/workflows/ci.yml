@@ -232,11 +232,23 @@ jobs:
       - name: Run tests (Chrome Beta)
         run: xvfb-run --auto-servernum npm exec nx -- test-chrome ngx-smart-components
 
+      # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
+      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
       - name: Generate AI model cache integrity manifest
         if: success()
         run: |
-          find .playwright-profiles/chrome-beta -type f -not -name 'model.sha256' | sort \
-            | xargs sha256sum > .playwright-profiles/chrome-beta/model.sha256
+          set -o pipefail
+          PROFILE_DIR=".playwright-profiles/chrome-beta"
+          TMPLIST=$(mktemp)
+          find "$PROFILE_DIR" -type f -not -name 'model.sha256' -print0 | sort -z > "$TMPLIST"
+          if [ ! -s "$TMPLIST" ]; then
+            echo "Error: no files found in $PROFILE_DIR to hash" >&2
+            rm -f "$TMPLIST"
+            exit 1
+          fi
+          xargs -0 sha256sum < "$TMPLIST" > "$PROFILE_DIR/model.sha256"
+          rm -f "$TMPLIST"
         shell: bash
 
       - name: Save AI model cache
@@ -296,11 +308,23 @@ jobs:
       - name: Run tests (Edge Dev)
         run: npm exec nx -- test-edge ngx-smart-components
 
+      # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
+      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
       - name: Generate model cache integrity manifest
         if: success()
         run: |
-          find .playwright-profiles/msedge-dev -type f -not -name 'model.sha256' | sort \
-            | xargs sha256sum > .playwright-profiles/msedge-dev/model.sha256
+          set -o pipefail
+          PROFILE_DIR=".playwright-profiles/msedge-dev"
+          TMPLIST=$(mktemp)
+          find "$PROFILE_DIR" -type f -not -name 'model.sha256' -print0 | sort -z > "$TMPLIST"
+          if [ ! -s "$TMPLIST" ]; then
+            echo "Error: no files found in $PROFILE_DIR to hash" >&2
+            rm -f "$TMPLIST"
+            exit 1
+          fi
+          xargs -0 sha256sum < "$TMPLIST" > "$PROFILE_DIR/model.sha256"
+          rm -f "$TMPLIST"
         shell: bash
 
       - name: Save AI model cache
@@ -361,11 +385,23 @@ jobs:
       - name: Run Storybook AI story tests (Chrome Beta)
         run: xvfb-run --auto-servernum npm exec nx run-many -t test-static-storybook-chrome --configuration=ci
 
+      # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
+      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
       - name: Generate AI model cache integrity manifest
         if: success()
         run: |
-          find .playwright-profiles/chrome-beta -type f -not -name 'model.sha256' | sort \
-            | xargs sha256sum > .playwright-profiles/chrome-beta/model.sha256
+          set -o pipefail
+          PROFILE_DIR=".playwright-profiles/chrome-beta"
+          TMPLIST=$(mktemp)
+          find "$PROFILE_DIR" -type f -not -name 'model.sha256' -print0 | sort -z > "$TMPLIST"
+          if [ ! -s "$TMPLIST" ]; then
+            echo "Error: no files found in $PROFILE_DIR to hash" >&2
+            rm -f "$TMPLIST"
+            exit 1
+          fi
+          xargs -0 sha256sum < "$TMPLIST" > "$PROFILE_DIR/model.sha256"
+          rm -f "$TMPLIST"
         shell: bash
 
       - name: Save AI model cache
@@ -427,11 +463,23 @@ jobs:
       - name: Run Storybook AI story tests (Edge Dev)
         run: npm exec nx run-many -t test-static-storybook-edge --configuration=ci
 
+      # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
+      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
       - name: Generate model cache integrity manifest
         if: success()
         run: |
-          find .playwright-profiles/msedge-dev -type f -not -name 'model.sha256' | sort \
-            | xargs sha256sum > .playwright-profiles/msedge-dev/model.sha256
+          set -o pipefail
+          PROFILE_DIR=".playwright-profiles/msedge-dev"
+          TMPLIST=$(mktemp)
+          find "$PROFILE_DIR" -type f -not -name 'model.sha256' -print0 | sort -z > "$TMPLIST"
+          if [ ! -s "$TMPLIST" ]; then
+            echo "Error: no files found in $PROFILE_DIR to hash" >&2
+            rm -f "$TMPLIST"
+            exit 1
+          fi
+          xargs -0 sha256sum < "$TMPLIST" > "$PROFILE_DIR/model.sha256"
+          rm -f "$TMPLIST"
         shell: bash
 
       - name: Save AI model cache

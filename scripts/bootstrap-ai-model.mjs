@@ -49,7 +49,8 @@ function validateExtraArg(arg) {
     if (pattern.test(arg)) {
       throw new Error(
         `Disallowed --extra-arg value: "${arg}". The following flag patterns are not permitted: ` +
-          `--remote-debugging-*, --no-sandbox, --disable-web-security.`,
+          `--remote-debugging-*, --no-sandbox, --disable-web-security, --js-flags, ` +
+          `--renderer-cmd-prefix, --browser-subprocess-path, --utility-cmd-prefix, --gpu-launcher.`,
       );
     }
   }
