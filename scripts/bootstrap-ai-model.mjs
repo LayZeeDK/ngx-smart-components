@@ -15,6 +15,7 @@
 
 import { chromium } from 'playwright';
 import { parseArgs } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -31,11 +32,16 @@ const AI_IGNORE_DEFAULT_ARGS = [
   '--disable-component-update',
 ];
 
-// Allowlist for --extra-arg values (S1: reject flags that could escalate browser privileges)
+// Blocklist for --extra-arg values (S1: reject flags that could escalate browser privileges)
 const BLOCKED_ARG_PATTERNS = [
   /^--remote-debugging/,
   /^--no-sandbox/,
   /^--disable-web-security/,
+  /^--js-flags/,
+  /^--renderer-cmd-prefix/,
+  /^--browser-subprocess-path/,
+  /^--utility-cmd-prefix/,
+  /^--gpu-launcher/,
 ];
 
 function validateExtraArg(arg) {
@@ -125,6 +131,23 @@ async function main() {
     process.exit(1);
   }
 
+  const resolvedProfile = path.resolve(profileDir);
+  const allowedBase = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.playwright-profiles');
+
+  if (!resolvedProfile.startsWith(allowedBase + path.sep) && resolvedProfile !== allowedBase) {
+    console.error(`Error: --profile must be under .playwright-profiles/. Got: ${profileDir}`);
+    process.exit(1);
+  }
+
+  if (values['perf-param'] !== undefined) {
+    const perfParam = parseInt(values['perf-param'], 10);
+
+    if (isNaN(perfParam) || String(perfParam) !== values['perf-param']) {
+      console.error(`Error: --perf-param must be a plain integer. Got: ${values['perf-param']}`);
+      process.exit(1);
+    }
+  }
+
   const config = BROWSER_CONFIGS[browser];
 
   console.log(`Seeding Local State for ${browser} at ${profileDir}...`);
@@ -132,8 +155,8 @@ async function main() {
 
   const launchArgs = [...config.args, ...extraArgs];
 
-  if (values['perf-param']) {
-    launchArgs.push(`--edge-llm-on-device-model-performance-param=${values['perf-param']}`);
+  if (values['perf-param'] !== undefined) {
+    launchArgs.push(`--edge-llm-on-device-model-performance-param=${parseInt(values['perf-param'], 10)}`);
   }
 
   if (values['disable-gpu']) {
