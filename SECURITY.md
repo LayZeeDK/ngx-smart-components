@@ -107,16 +107,14 @@ tests, and Playwright story tests. No publish job exists yet.
 - **Advisories:** GHSA-3v7f-55p6-f55p, GHSA-c2c7-rcm5-vvqj (picomatch ReDoS,
   affects `< 4.0.4`)
 - **Severity:** HIGH (dev dependency only; not present in npm package output)
-- **Status:** Deferred -- fix blocked by upstream API incompatibility.
+- **Status:** Resolved via npm v8+ nested scoped override.
 - **Review date:** 2026-06-03
-- **Rationale:** The only available fix is upgrading picomatch to `>= 4.0.4`.
-  However, `chokidar@3.x` and `@compodoc/live-server` depend on the picomatch
-  2.x API. A blanket `overrides.picomatch@4.0.4` in `package.json` forces all
-  consumers to 4.x, which breaks `chokidar`'s file-watching functionality used
-  by Compodoc. npm does not support path-scoped overrides. The advisory affects
-  the dev/build tree only and is not reachable from the published npm package.
-  Revisit when `@compodoc/compodoc` releases a version with a picomatch `4.x`-
-  compatible `live-server`.
+- **Resolution:** Added `"overrides": { "@compodoc/compodoc": { "picomatch": "4.0.4" } }`
+  in `package.json`, which forces picomatch `4.0.4` within the `@compodoc/compodoc`
+  dependency subtree only. npm v8+ nested overrides DO support subtree-scoped pinning
+  (contrary to the earlier deferral note which was incorrect). Other picomatch consumers
+  (Angular/Nx toolchain) retain their naturally resolved versions. Verified: `npm audit`
+  reports zero HIGH advisories after applying the override.
 
 ### F8 -- wait-on dual versions
 
@@ -141,6 +139,38 @@ tests, and Playwright story tests. No publish job exists yet.
   `wait-on -> axios -> https-proxy-agent@5.0.1` remains unreachable. Risk stays
   accepted. Note: if this workflow is ever moved to self-hosted runners or
   GHES with a proxy configuration, re-evaluate.
+
+## Accepted Risks (CI Integrity Model)
+
+### S3 -- Self-referential integrity manifest [A08]
+
+- **Pattern:** The AI model cache integrity manifest (`model.sha256`) is generated
+  by the same CI run that saves the cache. It detects post-restore tampering against
+  the last known-good run, but cannot detect a poisoned baseline seeded by a
+  compromised push-to-main run.
+- **Status:** Accepted -- inherent design trade-off.
+- **Review date:** 2026-06-03
+- **Rationale:** Closing this gap would require an external signing key or out-of-band
+  manifest storage. The trust boundary is main-branch write access: only authorized
+  committers can push to `main`, so a "malicious push-to-main" requires a compromised
+  maintainer account -- outside the scope of this threat model. The push-gate
+  (`github.event_name == 'push'` + `cache-hit != 'true'`) ensures PRs cannot write
+  to these cache keys.
+
+### S4 -- Integrity verify skipped when no manifest exists [A08]
+
+- **Pattern:** The `Verify ... integrity` step is gated on
+  `hashFiles('.playwright-profiles/.../model.sha256') != ''`. When no manifest
+  exists (first-ever run, post-cache-eviction, or fresh checkout), the step is
+  silently skipped and bootstrap runs instead.
+- **Status:** Accepted -- correct-by-design behavior.
+- **Review date:** 2026-06-03
+- **Rationale:** A missing manifest means either (a) no cached profile exists
+  (cache miss -- bootstrap creates a clean one from scratch), or (b) the manifest
+  was deleted but the profile files were also absent (nothing to verify against).
+  In both cases bootstrap produces a clean known-good profile that the manifest
+  generation step then seals for subsequent runs. The skip-on-missing-manifest
+  behavior is intentional and safe.
 
 ## Accepted Risks (Browser AI -- conditional)
 
