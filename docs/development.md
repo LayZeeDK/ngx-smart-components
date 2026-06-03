@@ -55,7 +55,7 @@ The script seeds the browser profile with AI feature flags, launches the browser
 
 `packages/ngx-smart-components/browser-warmup.ts` runs automatically as a Vitest setup file on the first test execution after bootstrap. It calls `LanguageModel.availability()` and creates a warmup session if the model is available, allowing ONNX Runtime compilation state to persist for subsequent test files.
 
-Installed versions: **Nx 22.7.5**, **Storybook 10.3.5**, **Angular 21.2**. See [`package.json`](../package.json) for the full dependency list.
+Installed versions: **Nx 22.7**, **Storybook 10.3**, **Angular 21.2**. See [`package.json`](../package.json) for the full dependency list.
 
 ## Quick start
 
