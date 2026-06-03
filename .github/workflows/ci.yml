@@ -216,6 +216,11 @@ jobs:
             chrome-beta-test-v1-run
             chrome-beta-test-v1
 
+      - name: Verify AI model cache integrity
+        if: hashFiles('.playwright-profiles/chrome-beta/model.sha256') != ''
+        run: sha256sum -c .playwright-profiles/chrome-beta/model.sha256
+        shell: bash
+
       - name: Bootstrap AI model
         if: steps.model-cache.outputs.cache-hit != 'true'
         run: |
@@ -227,8 +232,17 @@ jobs:
       - name: Run tests (Chrome Beta)
         run: xvfb-run --auto-servernum npm exec nx -- test-chrome ngx-smart-components
 
-      - name: Save AI model cache
+      - name: Generate AI model cache integrity manifest
         if: success()
+        run: |
+          shopt -s globstar
+          sha256sum .playwright-profiles/chrome-beta/**/*.bin \
+            ".playwright-profiles/chrome-beta/Local State" \
+            > .playwright-profiles/chrome-beta/model.sha256
+        shell: bash
+
+      - name: Save AI model cache
+        if: success() && steps.model-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/chrome-beta
@@ -268,7 +282,7 @@ jobs:
             msedge-dev-test-edge-v1
 
       - name: Verify model cache integrity
-        if: steps.model-cache.outputs.cache-hit == 'true'
+        if: hashFiles('.playwright-profiles/msedge-dev/model.sha256') != ''
         run: sha256sum -c .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
@@ -286,11 +300,15 @@ jobs:
 
       - name: Generate model cache integrity manifest
         if: success()
-        run: sha256sum .playwright-profiles/msedge-dev/**/*.bin > .playwright-profiles/msedge-dev/model.sha256
+        run: |
+          shopt -s globstar
+          sha256sum .playwright-profiles/msedge-dev/**/*.bin \
+            ".playwright-profiles/msedge-dev/Local State" \
+            > .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
       - name: Save AI model cache
-        if: success()
+        if: success() && steps.model-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/msedge-dev
@@ -328,6 +346,11 @@ jobs:
             chrome-beta-storybook-v1-run
             chrome-beta-storybook-v1
 
+      - name: Verify AI model cache integrity
+        if: hashFiles('.playwright-profiles/chrome-beta/model.sha256') != ''
+        run: sha256sum -c .playwright-profiles/chrome-beta/model.sha256
+        shell: bash
+
       - name: Bootstrap AI model
         if: steps.model-cache.outputs.cache-hit != 'true'
         run: |
@@ -342,8 +365,17 @@ jobs:
       - name: Run Storybook AI story tests (Chrome Beta)
         run: xvfb-run --auto-servernum npm exec nx run-many -t test-static-storybook-chrome --configuration=ci
 
-      - name: Save AI model cache
+      - name: Generate AI model cache integrity manifest
         if: success()
+        run: |
+          shopt -s globstar
+          sha256sum .playwright-profiles/chrome-beta/**/*.bin \
+            ".playwright-profiles/chrome-beta/Local State" \
+            > .playwright-profiles/chrome-beta/model.sha256
+        shell: bash
+
+      - name: Save AI model cache
+        if: success() && steps.model-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/chrome-beta
@@ -382,7 +414,7 @@ jobs:
             msedge-dev-storybook-v1
 
       - name: Verify model cache integrity
-        if: steps.model-cache.outputs.cache-hit == 'true'
+        if: hashFiles('.playwright-profiles/msedge-dev/model.sha256') != ''
         run: sha256sum -c .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
@@ -403,11 +435,15 @@ jobs:
 
       - name: Generate model cache integrity manifest
         if: success()
-        run: sha256sum .playwright-profiles/msedge-dev/**/*.bin > .playwright-profiles/msedge-dev/model.sha256
+        run: |
+          shopt -s globstar
+          sha256sum .playwright-profiles/msedge-dev/**/*.bin \
+            ".playwright-profiles/msedge-dev/Local State" \
+            > .playwright-profiles/msedge-dev/model.sha256
         shell: bash
 
       - name: Save AI model cache
-        if: success()
+        if: success() && steps.model-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@d4323d4df104b026c6a166049fb557cb5d0bedfc # v4.2.0
         with:
           path: .playwright-profiles/msedge-dev
