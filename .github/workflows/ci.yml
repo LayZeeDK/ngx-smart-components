@@ -233,8 +233,9 @@ jobs:
         run: xvfb-run --auto-servernum npm exec nx -- test-chrome ngx-smart-components
 
       # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
-      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
-      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys.
+      # Note: the manifest is self-referential (same run that saves it also generates it), so it
+      # detects post-restore tampering, not a poisoned baseline seeded by a malicious push-to-main.
       - name: Generate AI model cache integrity manifest
         if: success()
         run: |
@@ -309,8 +310,9 @@ jobs:
         run: npm exec nx -- test-edge ngx-smart-components
 
       # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
-      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
-      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys.
+      # Note: the manifest is self-referential (same run that saves it also generates it), so it
+      # detects post-restore tampering, not a poisoned baseline seeded by a malicious push-to-main.
       - name: Generate model cache integrity manifest
         if: success()
         run: |
@@ -386,8 +388,9 @@ jobs:
         run: xvfb-run --auto-servernum npm exec nx run-many -t test-static-storybook-chrome --configuration=ci
 
       # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
-      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
-      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys.
+      # Note: the manifest is self-referential (same run that saves it also generates it), so it
+      # detects post-restore tampering, not a poisoned baseline seeded by a malicious push-to-main.
       - name: Generate AI model cache integrity manifest
         if: success()
         run: |
@@ -464,8 +467,9 @@ jobs:
         run: npm exec nx run-many -t test-static-storybook-edge --configuration=ci
 
       # All AI-model cache write paths are gated on github.event_name == 'push' (job-level if:)
-      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys,
-      # so the self-referential manifest is trustworthy: only push-to-main runs can establish it.
+      # and steps.model-cache.outputs.cache-hit != 'true'. PRs cannot write to these cache keys.
+      # Note: the manifest is self-referential (same run that saves it also generates it), so it
+      # detects post-restore tampering, not a poisoned baseline seeded by a malicious push-to-main.
       - name: Generate model cache integrity manifest
         if: success()
         run: |
