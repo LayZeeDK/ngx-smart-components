@@ -11,12 +11,13 @@ RULES:
 const MAX_SUGGESTION_CHARS = 500;
 
 /**
- * Strips prompt-injection markers from developer-supplied strings (userRole,
- * userPhrases) before they are embedded into model prompts.
+ * Strips prompt-injection markers from strings before they are embedded into
+ * model prompts (applies to userRole, userPhrases, and user-typed text).
  *
  * Strips: newlines (structural field delimiter), model control tokens
- * (OK:[, ]END_INSERTION, NEED_INFO as a standalone word), structural field
- * labels (ROLE:, USER_TEXT:), and collapses multi-caret runs to a single ^.
+ * (OK:[, ]END_INSERTION, NEED_INFO, NO_PREDICTION as standalone words),
+ * structural field labels (ROLE:, USER_TEXT:), and collapses multi-caret
+ * runs to a single ^.
  */
 export function sanitizeStructural(str: string): string {
   return str
@@ -24,6 +25,7 @@ export function sanitizeStructural(str: string): string {
     .replace(/OK:\[/g, '')
     .replace(/\]END_INSERTION/g, '')
     .replace(/\bNEED_INFO\b/g, '')
+    .replace(/\bNO_PREDICTION\b/g, '')
     .replace(/\bROLE:/g, '')
     .replace(/\bUSER_TEXT:/g, '')
     .replace(/\^{2,}/g, '^');
@@ -101,8 +103,8 @@ export function buildUserTurn(
   textAfter: string,
 ): string {
   const safeRole = sanitizeStructural(userRole);
-  const safeTextBefore = textBefore.replace(/\^{2,}/g, '^');
-  const safeTextAfter = textAfter.replace(/\^{2,}/g, '^');
+  const safeTextBefore = sanitizeStructural(textBefore);
+  const safeTextAfter = sanitizeStructural(textAfter);
 
   return `ROLE: ${safeRole}\nUSER_TEXT: ${safeTextBefore}^^^${safeTextAfter}`;
 }
