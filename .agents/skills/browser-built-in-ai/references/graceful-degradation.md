@@ -5,31 +5,31 @@ required. When a Built-in AI API is unavailable, hide or disable the feature.
 Do NOT fall back to WebLLM -- it has a different API surface and is not a
 drop-in replacement.
 
-## Generic helper
+## Availability guard
 
-Works with any Built-in AI API global (Summarizer, Writer, Rewriter,
-Translator, LanguageDetector, LanguageModel). Pass the global object itself
--- `typeof` naturally handles feature detection when the global is undefined.
+The same four steps work for every Built-in AI API global: `LanguageModel`,
+`Summarizer`, `Writer`, `Rewriter`, `Translator`, `LanguageDetector`,
+`Proofreader`. Substitute the global name.
 
 **Contract:** returns `null` for all non-`"available"` states; never triggers a download.
-Use inside feature components that consume an AI API.
+Use this pattern inside feature components that consume an AI API.
 
 ```javascript
-async function tryCreateSession(api, options = {}) {
-  if (typeof api === 'undefined') {
-    return null;
-  }
+// LanguageModel example -- substitute any Built-in AI global.
 
-  const availability = await api.availability(options);
-
-  // 'downloadable'/'downloading' would trigger a multi-hour model download as a
-  // side effect. Call create() only when the model is already available.
-  if (availability !== 'available') {
-    return null;
-  }
-
-  return api.create(options);
+if (typeof LanguageModel === 'undefined') {
+  return null; // Not supported in this browser -- hide the feature
 }
+
+const availability = await LanguageModel.availability(options);
+
+// 'downloadable'/'downloading' would trigger a multi-hour model download as a
+// side effect. Call create() only when the model is already available.
+if (availability !== 'available') {
+  return null; // Model not ready -- hide the feature
+}
+
+const session = await LanguageModel.create(options);
 ```
 
 ## Bootstrap provisioning
@@ -43,18 +43,18 @@ components that use the AI feature. Calling `create()` when availability is
 `"downloadable"` triggers a model download that may take minutes to hours.
 
 ```javascript
-async function downloadAndCreate(api, options = {}, onProgress) {
-  if (typeof api === 'undefined') {
+async function downloadLanguageModel(options = {}, onProgress) {
+  if (typeof LanguageModel === 'undefined') {
     return null;
   }
 
-  const availability = await api.availability(options);
+  const availability = await LanguageModel.availability(options);
 
   if (availability === 'unavailable') {
     return null; // device cannot support this API
   }
 
-  return api.create({
+  return LanguageModel.create({
     ...options,
     monitor(m) {
       m.addEventListener('downloadprogress', (e) => {
@@ -67,55 +67,115 @@ async function downloadAndCreate(api, options = {}, onProgress) {
 
 Only call this from user-activation contexts (click, keypress) when
 availability is `"downloadable"`. Once the download completes, the model
-is cached and `tryCreateSession` will return `"available"` on subsequent calls.
+is cached and subsequent `LanguageModel.availability()` calls return
+`"available"`. Apply the same pattern for `Summarizer`, `Writer`, etc.
 
 ## Per-API usage
 
 ```javascript
 // Summarizer
-const summarizer = await tryCreateSession(Summarizer, {
-  type: 'key-points',
-  format: 'markdown',
-  length: 'short',
-});
-if (summarizer) {
-  const summary = await summarizer.summarize(text);
-  summarizer.destroy();
-} else {
+if (typeof Summarizer === 'undefined') {
   // Hide summarization UI
+} else {
+  const availability = await Summarizer.availability({ type: 'key-points', format: 'markdown', length: 'short' });
+  if (availability === 'available') {
+    const summarizer = await Summarizer.create({ type: 'key-points', format: 'markdown', length: 'short' });
+    const summary = await summarizer.summarize(text);
+    summarizer.destroy();
+  } else {
+    // Hide summarization UI
+  }
 }
 
 // Writer
-const writer = await tryCreateSession(Writer, { tone: 'formal' });
-if (writer) {
-  const draft = await writer.write(prompt);
-  writer.destroy();
-} else {
+if (typeof Writer === 'undefined') {
   // Hide AI writing assistance
+} else {
+  const availability = await Writer.availability({ tone: 'formal' });
+  if (availability === 'available') {
+    const writer = await Writer.create({ tone: 'formal' });
+    const draft = await writer.write(prompt);
+    writer.destroy();
+  } else {
+    // Hide AI writing assistance
+  }
+}
+
+// Rewriter
+if (typeof Rewriter === 'undefined') {
+  // Hide AI rewriting assistance
+} else {
+  const availability = await Rewriter.availability({ tone: 'more-formal', length: 'shorter' });
+  if (availability === 'available') {
+    const rewriter = await Rewriter.create({ tone: 'more-formal', length: 'shorter' });
+    const result = await rewriter.rewrite(originalText, { context: 'email to client' });
+    rewriter.destroy();
+  } else {
+    // Hide AI rewriting assistance
+  }
 }
 
 // Translator
-const translator = await tryCreateSession(Translator, {
-  sourceLanguage: 'en',
-  targetLanguage: 'fr',
-});
-if (translator) {
-  const translated = await translator.translate(text);
-  translator.destroy();
-} else {
+if (typeof Translator === 'undefined') {
   // Hide translation feature
+} else {
+  const availability = await Translator.availability({ sourceLanguage: 'en', targetLanguage: 'fr' });
+  if (availability === 'available') {
+    const translator = await Translator.create({ sourceLanguage: 'en', targetLanguage: 'fr' });
+    const translated = await translator.translate(text);
+    translator.destroy();
+  } else {
+    // Hide translation feature
+  }
+}
+
+// LanguageDetector
+if (typeof LanguageDetector === 'undefined') {
+  // Hide language detection
+} else {
+  const availability = await LanguageDetector.availability();
+  if (availability === 'available') {
+    const languageDetector = await LanguageDetector.create();
+    const results = await languageDetector.detect(text);
+    const topLanguage = results[0]?.detectedLanguage;
+    languageDetector.destroy();
+  } else {
+    // Hide language detection
+  }
 }
 
 // LanguageModel (general-purpose)
-const session = await tryCreateSession(LanguageModel, {
-  expectedInputs: [{ type: 'text', languages: ['en'] }],
-  expectedOutputs: [{ type: 'text', languages: ['en'] }],
-});
-if (session) {
-  const result = await session.prompt('Analyze this text...');
-  session.destroy();
-} else {
+if (typeof LanguageModel === 'undefined') {
   // Hide AI analysis feature
+} else {
+  const availability = await LanguageModel.availability({
+    expectedInputs: [{ type: 'text', languages: ['en'] }],
+    expectedOutputs: [{ type: 'text', languages: ['en'] }],
+  });
+  if (availability === 'available') {
+    const session = await LanguageModel.create({
+      expectedInputs: [{ type: 'text', languages: ['en'] }],
+      expectedOutputs: [{ type: 'text', languages: ['en'] }],
+    });
+    const result = await session.prompt('Analyze this text...');
+    session.destroy();
+  } else {
+    // Hide AI analysis feature
+  }
+}
+
+// Proofreader (Chrome OT 141-145 only)
+if (typeof Proofreader === 'undefined') {
+  // Hide proofreading feature
+} else {
+  const availability = await Proofreader.availability();
+  if (availability === 'available') {
+    const proofreader = await Proofreader.create();
+    const suggestions = await proofreader.proofread(text);
+    proofreader.destroy();
+  } else {
+    // Hide proofreading feature
+  }
 }
 ```
 

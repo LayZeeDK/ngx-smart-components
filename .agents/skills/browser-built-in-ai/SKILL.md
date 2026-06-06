@@ -118,9 +118,8 @@ When a Built-in AI API is unavailable, hide or disable the AI feature. Do NOT
 fall back to WebLLM -- it has a different API surface, different model, and
 different setup. It is not a drop-in replacement.
 
-Use the generic `tryCreateSession(api, options)` helper that works with
-any Built-in AI API. Read `references/graceful-degradation.md` for the full
-pattern with per-API usage examples.
+Read `references/graceful-degradation.md` for the four-step availability guard
+pattern and per-API usage examples (all seven globals covered).
 
 ---
 
