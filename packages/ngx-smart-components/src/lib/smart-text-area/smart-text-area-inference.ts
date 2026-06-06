@@ -1,0 +1,127 @@
+const SYSTEM_PROMPT = `Predict what text the user in the given ROLE would insert at the cursor position indicated by ^^^.
+Only give predictions for which you have an EXTREMELY high confidence that the user would insert that EXACT text.
+Do not make up new information. If you're not sure, just reply with NO_PREDICTION.
+
+RULES:
+1. Reply with OK:[, then the predicted text, then ]END_INSERTION, and no other output.
+2. When a specific value or quantity cannot be inferred and would need to be provided, use the word NEED_INFO.
+3. If there isn't enough information to predict any words that the user would type next, just reply with the word NO_PREDICTION.
+4. NEVER invent new information. If you can't be sure what the user is about to type, ALWAYS stop the prediction with END_INSERTION.`;
+
+/**
+ * Builds the initialPrompts array for LanguageModel.create().
+ * System prompt + 6 N-shot user/assistant pairs are baked into the session.
+ * Pass the result to tryCreateSession as part of LanguageModelCreateOptions.
+ */
+export function buildInitialPrompts(
+  userPhrases?: string[],
+): [LanguageModelSystemMessage, ...LanguageModelMessage[]] {
+  let systemContent = SYSTEM_PROMPT;
+
+  if (userPhrases && userPhrases.length > 0) {
+    const list = userPhrases.map((p) => `- ${p}`).join('\n');
+    systemContent += '\nAlways try to use variations on the following phrases as part of the predictions:\n' + list;
+  }
+
+  return [
+    { role: 'system' as const, content: systemContent },
+    {
+      role: 'user' as const,
+      content:
+        "ROLE: Family member sending a text\nUSER_TEXT: Hey, it's a nice day - the weather is ^^^",
+    },
+    { role: 'assistant' as const, content: 'OK:[great!]END_INSERTION' },
+    {
+      role: 'user' as const,
+      content:
+        'ROLE: Customer service assistant\nUSER_TEXT: You can find more information on^^^\n\nAlternatively, phone us.',
+    },
+    {
+      role: 'assistant' as const,
+      content: 'OK:[ our website at NEED_INFO]END_INSERTION',
+    },
+    {
+      role: 'user' as const,
+      content: 'ROLE: Casual\nUSER_TEXT: Oh I see!\n\nWell sure thing, we can',
+    },
+    {
+      role: 'assistant' as const,
+      content: 'OK:[ help you out with that!]END_INSERTION',
+    },
+    {
+      role: 'user' as const,
+      content:
+        'ROLE: Storyteller\nUSER_TEXT: Sir Digby Chicken Caesar, also know^^^',
+    },
+    { role: 'assistant' as const, content: 'OK:[n as NEED_INFO]END_INSERTION' },
+    {
+      role: 'user' as const,
+      content: 'ROLE: Customer support agent\nUSER_TEXT: Goodbye for now.^^^',
+    },
+    { role: 'assistant' as const, content: 'NO_PREDICTION END_INSERTION' },
+    {
+      role: 'user' as const,
+      content: 'ROLE: Pirate\nUSER_TEXT: Have you found^^^',
+    },
+    {
+      role: 'assistant' as const,
+      content: 'OK:[ the treasure, me hearties?]END_INSERTION',
+    },
+  ];
+}
+
+/**
+ * Formats the user turn text for a prompt() call.
+ * textBefore and textAfter are the textarea contents split at the cursor.
+ */
+export function buildUserTurn(
+  userRole: string,
+  textBefore: string,
+  textAfter: string,
+): string {
+  return `ROLE: ${userRole}\nUSER_TEXT: ${textBefore}^^^${textAfter}`;
+}
+
+/**
+ * Parses a raw model response into suggestion text.
+ *
+ * On-device models (Phi-4-mini, Gemini Nano) may ignore stop sequences,
+ * returning raw markers. This function strips them defensively.
+ *
+ * Returns '' for NO_PREDICTION, NEED_INFO, or any malformed output.
+ */
+export function parseResponse(raw: string): string {
+  if (!raw) {
+    return '';
+  }
+
+  // NEED_INFO anywhere in the response means the model can't give a safe prediction
+  if (raw.includes('NEED_INFO')) {
+    return '';
+  }
+
+  if (raw.startsWith('NO_PREDICTION')) {
+    return '';
+  }
+
+  if (raw.length > 4 && raw.startsWith('OK:[')) {
+    let text = raw.slice(4);
+
+    const endMarker = text.indexOf(']END_INSERTION');
+
+    if (endMarker >= 0) {
+      return text.slice(0, endMarker);
+    }
+
+    // Defensive: model may have dropped the stop sequence -- strip trailing ]
+    const lastBracket = text.lastIndexOf(']');
+
+    if (lastBracket >= 0) {
+      return text.slice(0, lastBracket);
+    }
+
+    return text;
+  }
+
+  return '';
+}

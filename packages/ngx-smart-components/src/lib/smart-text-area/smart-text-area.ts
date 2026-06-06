@@ -1,0 +1,296 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  ViewEncapsulation,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  model,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { FormValueControl } from '@angular/forms/signals';
+import { tryCreateSession } from '../browser-ai/availability';
+import {
+  buildInitialPrompts,
+  buildUserTurn,
+  parseResponse,
+} from './smart-text-area-inference';
+import {
+  getCaretOffsetFromOffsetParent,
+  scrollTextAreaDownToCaretIfNeeded,
+} from './caret-util';
+
+/**
+ * An AI-powered textarea that suggests text completions using the browser's
+ * on-device LanguageModel (WICG Prompt API). Integrates with Angular Signal
+ * Forms via FormValueControl<string>.
+ *
+ * Supports inline ghost-text on pointer devices and an overlay suggestion
+ * on touch/coarse-pointer devices. Degrades gracefully when the AI model
+ * is unavailable.
+ */
+@Component({
+  selector: 'smart-text-area',
+  imports: [],
+  template: `
+    <textarea #textarea [value]="displayValue()"></textarea>
+    @if (suggestion() && useOverlay()) {
+      <div
+        class="smart-textarea-suggestion-overlay"
+        [style.top.px]="overlayTop()"
+        [style.left.px]="overlayLeft()"
+        (mousedown)="acceptSuggestion($event)"
+        (touchend)="acceptSuggestion($event)"
+      >{{ suggestion() }}</div>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      position: relative;
+    }
+
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .smart-textarea-suggestion-overlay {
+      position: absolute;
+      pointer-events: auto;
+      cursor: pointer;
+      opacity: 0.6;
+      white-space: pre;
+    }
+  `,
+  host: {
+    '(keydown)': 'onKeyDown($event)',
+    '(keyup)': 'handleKeyUp($event)',
+    '(input)': 'onInput($event)',
+    'aria-autocomplete': 'both',
+    '[attr.data-ai-available]': 'aiAvailable()',
+  },
+  encapsulation: ViewEncapsulation.Emulated,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SmartTextArea implements FormValueControl<string> {
+  /** The user's role used to prime the AI for context-appropriate completions. */
+  readonly userRole = input.required<string>();
+
+  /** Optional stock phrases the AI should prefer when generating suggestions. */
+  readonly userPhrases = input<string[]>();
+
+  /** Form model value -- the raw user-typed text, excluding any suggestion ghost text. */
+  readonly value = model<string>('');
+
+  readonly suggestion = signal<string>('');
+  readonly overlayTop = signal<number>(0);
+  readonly overlayLeft = signal<number>(0);
+  readonly aiAvailable = signal<boolean>(false);
+
+  /** True when the device has a coarse pointer (touch). Set at component init. */
+  readonly useOverlay = signal<boolean>(matchMedia('(pointer: coarse)').matches);
+
+  /**
+   * In inline mode: value + suggestion drives the textarea so ghost text is
+   * visible in the DOM. In overlay mode: textarea shows only the user text;
+   * the overlay div shows the suggestion separately.
+   */
+  readonly displayValue = computed(() =>
+    this.useOverlay() ? this.value() : this.value() + this.suggestion(),
+  );
+
+  readonly textAreaRef =
+    viewChild.required<ElementRef<HTMLTextAreaElement>>('textarea');
+
+  private session: LanguageModel | null = null;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingAbortController: AbortController | null = null;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+
+    afterRenderEffect({
+      earlyRead: () => {
+        if (!this.suggestion()) {
+          return null;
+        }
+
+        return getCaretOffsetFromOffsetParent(
+          this.textAreaRef().nativeElement,
+        );
+      },
+      write: (caretPosSignal) => {
+        const caretPos = caretPosSignal();
+
+        if (caretPos) {
+          this.overlayTop.set(caretPos.top);
+          this.overlayLeft.set(caretPos.left);
+        }
+
+        if (this.suggestion() && !this.useOverlay()) {
+          const textarea = this.textAreaRef().nativeElement;
+          textarea.setSelectionRange(
+            this.value().length,
+            this.displayValue().length,
+          );
+        }
+      },
+    });
+
+    destroyRef.onDestroy(() => {
+      this.pendingAbortController?.abort();
+
+      if (this.debounceTimer !== null) {
+        clearTimeout(this.debounceTimer);
+      }
+
+      this.session?.destroy();
+    });
+  }
+
+  onInput(event: Event): void {
+    const textarea = event.target as HTMLTextAreaElement;
+    this.value.set(textarea.value);
+  }
+
+  onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Tab') {
+      if (this.suggestion()) {
+        this.acceptSuggestion(event);
+      }
+
+      return;
+    }
+
+    if (['Alt', 'Control', 'Shift', 'Meta'].includes(event.key)) {
+      return;
+    }
+
+    if (this.suggestion() && this.suggestion().startsWith(event.key)) {
+      // Advance suggestion -- insert the typed char and remove it from ghost text
+      event.preventDefault();
+      this.value.set(this.value() + event.key);
+      this.suggestion.set(this.suggestion().slice(event.key.length));
+
+      const textarea = this.textAreaRef().nativeElement;
+      scrollTextAreaDownToCaretIfNeeded(textarea);
+    } else if (this.suggestion()) {
+      this.dismissSuggestion();
+    }
+  }
+
+  handleKeyUp(_event: KeyboardEvent): void {
+    if (this.suggestion()) {
+      return;
+    }
+
+    if (this.debounceTimer !== null) {
+      clearTimeout(this.debounceTimer);
+    }
+
+    this.debounceTimer = setTimeout(() => this.requestSuggestion(), 350);
+  }
+
+  acceptSuggestion(event: Event): void {
+    const currentSuggestion = this.suggestion();
+
+    if (!currentSuggestion) {
+      return;
+    }
+
+    event.preventDefault();
+    this.value.set(this.value() + currentSuggestion);
+    this.suggestion.set('');
+
+    if (!this.useOverlay()) {
+      const textarea = this.textAreaRef().nativeElement;
+      const endPos = this.value().length;
+      textarea.setSelectionRange(endPos, endPos);
+      scrollTextAreaDownToCaretIfNeeded(textarea);
+    }
+  }
+
+  private dismissSuggestion(): void {
+    this.pendingAbortController?.abort();
+    this.pendingAbortController = null;
+
+    if (this.debounceTimer !== null) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+
+    this.suggestion.set('');
+  }
+
+  private async requestSuggestion(): Promise<void> {
+    this.debounceTimer = null;
+    const textarea = this.textAreaRef().nativeElement;
+
+    if (document.activeElement !== textarea) {
+      return;
+    }
+
+    const { selectionStart, selectionEnd, value } = textarea;
+    const isAtEndOfLine =
+      selectionStart === selectionEnd &&
+      (selectionStart === value.length || value[selectionStart] === '\n');
+
+    if (!isAtEndOfLine) {
+      return;
+    }
+
+    // Lazy session creation -- only when model is confirmed available
+    if (this.session === null) {
+      // Cast to a shape that accepts LanguageModelCreateOptions so that
+      // initialPrompts (not on LanguageModelCreateCoreOptions) is accepted.
+      type LMApi = {
+        availability(options?: LanguageModelCreateOptions): Promise<string>;
+        create(options?: LanguageModelCreateOptions): Promise<LanguageModel>;
+      };
+      const languageModelApi = (globalThis as Record<string, unknown>)[
+        'LanguageModel'
+      ] as LMApi | undefined;
+
+      const initialPrompts = buildInitialPrompts(this.userPhrases());
+      this.session = await tryCreateSession(languageModelApi, {
+        initialPrompts,
+      });
+      this.aiAvailable.set(this.session !== null);
+    }
+
+    if (!this.session) {
+      return;
+    }
+
+    this.pendingAbortController?.abort();
+    this.pendingAbortController = new AbortController();
+    const abortSignal = this.pendingAbortController.signal;
+
+    const textBefore = value.substring(0, selectionStart);
+    const textAfter = value.substring(selectionStart);
+    const userTurn = buildUserTurn(this.userRole(), textBefore, textAfter);
+
+    try {
+      const raw = await this.session.prompt(userTurn, {
+        signal: abortSignal,
+      });
+
+      const parsed = parseResponse(raw);
+
+      if (parsed) {
+        this.suggestion.set(parsed);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+    } finally {
+      this.pendingAbortController = null;
+    }
+  }
+}
