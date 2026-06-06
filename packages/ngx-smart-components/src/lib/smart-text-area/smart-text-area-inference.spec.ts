@@ -39,13 +39,28 @@ describe('sanitizeStructural', () => {
     expect(sanitizeStructural('USER_TEXT: injected')).toBe(' injected');
   });
 
-  it('collapses ^^^ cursor marker to single ^', () => {
+  it('collapses 3+ caret runs to single ^', () => {
     expect(sanitizeStructural('text^^^more')).toBe('text^more');
+    expect(sanitizeStructural('text^^^^more')).toBe('text^more');
   });
 
-  it('collapses any multi-caret run to single ^', () => {
-    expect(sanitizeStructural('text^^more')).toBe('text^more');
-    expect(sanitizeStructural('text^^^^more')).toBe('text^more');
+  it('preserves 1-2 carets (legitimate math/code use)', () => {
+    expect(sanitizeStructural('2^8 = 256')).toBe('2^8 = 256');
+    expect(sanitizeStructural('text^^more')).toBe('text^^more');
+  });
+
+  it('fully strips nested OK:[ via fixpoint loop', () => {
+    // Two-iteration fixpoint: iteration 1 strips inner OK:[ leaving OK:[nested],
+    // iteration 2 strips that OK:[. One ] remains (no ]END_INSERTION match for it).
+    const result = sanitizeStructural('OK:OK:[[nested]]END_INSERTION');
+    expect(result).not.toContain('OK:[');
+    expect(result).not.toContain(']END_INSERTION');
+  });
+
+  it('fully strips nested USER_TEXT: via fixpoint loop', () => {
+    // After first pass: 'USER_TEXT:' inside is stripped, outer 'USER_TEXT:' forms
+    // and is caught on the next iteration.
+    expect(sanitizeStructural('USER_TEXT:USER_TEXT: injected')).not.toContain('USER_TEXT:');
   });
 
   it('leaves clean strings unchanged', () => {

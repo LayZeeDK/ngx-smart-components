@@ -24,24 +24,45 @@ export const MAX_PHRASE_CHARS = 100;
  *
  * Strips: all Unicode line separators (CR, LF, NEL, LS, PS, VT, FF),
  * model control tokens (OK:[, ]END_INSERTION, NEED_INFO, NO_PREDICTION),
- * structural field labels (ROLE:, USER_TEXT:), and collapses multi-caret
- * runs to a single ^. Applies NFKC normalization first to fold fullwidth
- * compatibility equivalents (e.g., fullwidth 'O') before pattern strips.
+ * structural field labels (ROLE:, USER_TEXT:), and collapses runs of 3+
+ * carets to a single ^ (preserving 1-2 carets for legitimate use).
+ * Applies NFKC normalization first to fold fullwidth compatibility
+ * equivalents (e.g., fullwidth 'O') before pattern strips.
+ *
+ * Token strips run in a fixpoint loop (max 5 iterations) so nested or
+ * split markers (e.g., OK:OK:[[) cannot reassemble after a single pass.
  *
  * Residual: Cyrillic lookalike homoglyphs (e.g., Cyrillic O U+041E) are
  * not compatibility-equivalent under NFKC and survive normalization.
  */
 export function sanitizeStructural(str: string): string {
-  return str
+  // NFKC normalization and line-separator collapse are idempotent -- run once.
+  str = str
     .normalize('NFKC')
-    .replace(/[\r\n\u0085\u2028\u2029\u000B\u000C]/g, ' ')
-    .replace(/OK:\[/g, '')
-    .replace(/\]END_INSERTION/g, '')
-    .replace(/\bNEED_INFO\b/g, '')
-    .replace(/\bNO_PREDICTION\b/g, '')
-    .replace(/\bROLE:/g, '')
-    .replace(/\bUSER_TEXT:/g, '')
-    .replace(/\^{2,}/g, '^');
+    .replace(/[\r\n\u0085\u2028\u2029\u000B\u000C]/g, ' ');
+
+  // Token strips repeat until fixpoint so nested/split markers cannot
+  // reassemble (e.g., OK:OK:[[ -> OK:[ after one pass). Capped at 5
+  // iterations to bound keystroke-path latency.
+  let prev: string;
+  let iterations = 0;
+
+  do {
+    prev = str;
+    str = str
+      .replace(/OK:\[/g, '')
+      .replace(/\]END_INSERTION/g, '')
+      .replace(/\bNEED_INFO\b/g, '')
+      .replace(/\bNO_PREDICTION\b/g, '')
+      .replace(/\bROLE:/g, '')
+      .replace(/\bUSER_TEXT:/g, '');
+    iterations++;
+  } while (str !== prev && iterations < 5);
+
+  // Caret collapse runs after the loop. Collapses runs of 3+ carets
+  // (the cursor sentinel length) to a single ^ to prevent fake sentinel
+  // creation, while preserving 1-2 carets for legitimate use (math, code).
+  return str.replace(/\^{3,}/g, '^');
 }
 
 /**
