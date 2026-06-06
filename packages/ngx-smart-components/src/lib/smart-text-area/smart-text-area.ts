@@ -322,6 +322,7 @@ export class SmartTextArea implements FormValueControl<string> {
           'LanguageModel'
         ] as LMApi | undefined;
 
+        const phrasesAtCallTime = JSON.stringify(this.userPhrases() ?? null);
         const initialPrompts = buildInitialPrompts(this.userPhrases());
         this.session = await tryCreateSession(languageModelApi, {
           initialPrompts,
@@ -333,6 +334,22 @@ export class SmartTextArea implements FormValueControl<string> {
         if (this.destroyed) {
           this.session?.destroy();
           this.session = null;
+          return;
+        }
+
+        // Stale-phrases check: userPhrases effect may have fired while awaiting
+        // (effect returned early because session was null during creation). The
+        // created session holds stale initialPrompts -- destroy it and schedule
+        // an immediate retry so the fresh phrases are used without waiting for
+        // the next user keystroke.
+        if (JSON.stringify(this.userPhrases() ?? null) !== phrasesAtCallTime) {
+          this.session?.destroy();
+          this.session = null;
+
+          if (document.activeElement === textarea) {
+            this.debounceTimer = setTimeout(() => this.requestSuggestion(), 0);
+          }
+
           return;
         }
 

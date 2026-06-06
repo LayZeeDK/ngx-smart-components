@@ -397,6 +397,65 @@ describe('SmartTextArea', () => {
       expect(mockSession.destroy).toHaveBeenCalledTimes(1);
     });
 
+    it('destroys stale session when userPhrases changes while tryCreateSession is awaiting', async () => {
+      lmMock = makeLanguageModelMock(true);
+
+      let resolveMock!: (session: { destroy: ReturnType<typeof vi.fn>; prompt: ReturnType<typeof vi.fn> }) => void;
+      const deferred = new Promise<{ destroy: ReturnType<typeof vi.fn>; prompt: ReturnType<typeof vi.fn> }>(
+        (resolve) => {
+          resolveMock = resolve;
+        },
+      );
+      lmMock.create.mockReturnValue(deferred);
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('test');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      textarea.focus();
+      textarea.setSelectionRange(4, 4);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
+      );
+
+      // Advance past debounce -- requestSuggestion starts, create is called, deferred is pending
+      await vi.advanceTimersByTimeAsync(351);
+      expect(lmMock.create).toHaveBeenCalledTimes(1);
+
+      // Change userPhrases while create is still pending.
+      // setInput is synchronous for signal inputs -- userPhrases() returns the new value
+      // immediately. The effect fires but returns early (session is still null during creation).
+      fixture.componentRef.setInput('userPhrases', ['new phrase']);
+
+      // Resolve the deferred -- session was built with stale initialPrompts
+      const mockSession = { destroy: vi.fn(), prompt: vi.fn() };
+      resolveMock(mockSession);
+
+      // Flush microtask chain so the stale-phrases guard runs
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // The stale-phrases guard must have destroyed the stale session
+      expect(mockSession.destroy).toHaveBeenCalledTimes(1);
+
+      // The guard schedules an immediate retry (setTimeout 0, still a fake timer)
+      // when the textarea has focus -- advance 1ms to fire it
+      await vi.advanceTimersByTimeAsync(1);
+      expect(lmMock.create).toHaveBeenCalledTimes(2);
+    });
+
     it('sets aiAvailable to false when session creation throws a non-abort error', async () => {
       lmMock = makeLanguageModelMock(true);
       // Override create to reject -- factory default resolves, rejection path needs explicit override
