@@ -118,7 +118,7 @@ When a Built-in AI API is unavailable, hide or disable the AI feature. Do NOT
 fall back to WebLLM -- it has a different API surface, different model, and
 different setup. It is not a drop-in replacement.
 
-Use the generic `tryCreateSession(ApiGlobal, options)` helper that works with
+Use the generic `tryCreateSession(api, options)` helper that works with
 any Built-in AI API. Read `references/graceful-degradation.md` for the full
 pattern with per-API usage examples.
 
@@ -178,12 +178,19 @@ launchOptions: {
     // Edge Dev: enable all supported Edge AI APIs
     '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
     '--disable-features=OnDeviceModelPerformanceParams',
+    // Re-add Playwright's default --disable-features without OptimizationHints (captured from
+    // Playwright 1.59.1; regenerate after upgrading Playwright:
+    //   node -e "const m=require('./node_modules/playwright-core/lib/server/chromium/chromiumSwitches');console.log(m.chromiumSwitches().find(s=>s.startsWith('--disable-features=')))")
+    '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument',
   ],
   ignoreDefaultArgs: [
     // Playwright injects these by default -- they DISABLE the AI features
     '--disable-field-trial-config',
     '--disable-background-networking',
     '--disable-component-update',
+    // Playwright injects this with OptimizationHints which disables the on-device model system
+    // entirely; ignore it and re-add it without OptimizationHints in the args entry above
+    '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints',
   ],
 },
 ```
@@ -197,11 +204,16 @@ launchOptions: {
   args: [
     // enable all 7 Chrome AI APIs
     '--enable-features=OptimizationGuideOnDeviceModel,PromptAPIForGeminiNano,AISummarizationAPI,AIWriterAPI,AIRewriterAPI,TranslationAPI,LanguageDetectionAPI,AIProofreadingAPI',
+    // Re-add Playwright's default --disable-features without OptimizationHints (see Edge Dev section above for regeneration instructions)
+    '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument',
   ],
   ignoreDefaultArgs: [
     '--disable-field-trial-config',
     '--disable-background-networking',
     '--disable-component-update',
+    // Playwright injects this with OptimizationHints which disables the on-device model system
+    // entirely; ignore it and re-add it without OptimizationHints in the args entry above
+    '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints',
   ],
 },
 ```

@@ -12,27 +12,56 @@ Translator, LanguageDetector, LanguageModel). Pass the global object itself
 -- `typeof` naturally handles feature detection when the global is undefined.
 
 ```javascript
-async function tryCreateSession(ApiGlobal, options = {}) {
-  if (typeof ApiGlobal === 'undefined') {
+async function tryCreateSession(api, options = {}) {
+  if (typeof api === 'undefined') {
     return null;
   }
 
-  const availability = await ApiGlobal.availability(options);
+  const availability = await api.availability(options);
+
+  // 'downloadable'/'downloading' would trigger a multi-hour model download as a
+  // side effect. Call create() only when the model is already available.
+  if (availability !== 'available') {
+    return null;
+  }
+
+  return api.create(options);
+}
+```
+
+## Bootstrap provisioning
+
+Use `create()` with a `monitor` callback only in a dedicated bootstrap context
+(setup script, app init, or a "Download AI model" button) -- not inside
+components that use the AI feature. Calling `create()` when availability is
+`"downloadable"` triggers a model download that may take minutes to hours.
+
+```javascript
+async function downloadAndCreate(api, options = {}, onProgress) {
+  if (typeof api === 'undefined') {
+    return null;
+  }
+
+  const availability = await api.availability(options);
 
   if (availability === 'unavailable') {
-    return null;
+    return null; // device cannot support this API
   }
 
-  return ApiGlobal.create({
+  return api.create({
     ...options,
     monitor(m) {
       m.addEventListener('downloadprogress', (e) => {
-        console.log(`Download: ${Math.round(e.loaded * 100)}%`);
+        onProgress?.(Math.round(e.loaded * 100));
       });
     },
   });
 }
 ```
+
+Only call this from user-activation contexts (click, keypress) when
+availability is `"downloadable"`. Once the download completes, the model
+is cached and `tryCreateSession` will return `"available"` on subsequent calls.
 
 ## Per-API usage
 
