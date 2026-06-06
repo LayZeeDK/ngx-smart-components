@@ -37,7 +37,7 @@ import {
   selector: 'smart-text-area',
   imports: [],
   template: `
-    <textarea #textarea [value]="displayValue()"></textarea>
+    <textarea #textarea></textarea>
     @if (suggestion() && useOverlay()) {
       <div
         class="smart-textarea-suggestion-overlay"
@@ -132,8 +132,13 @@ export class SmartTextArea implements FormValueControl<string> {
           this.overlayLeft.set(caretPos.left);
         }
 
+        const textarea = this.textAreaRef().nativeElement;
+
+        // Set textarea value here instead of via [value] binding to avoid
+        // Angular's CD re-asserting the DOM value and fighting user keystrokes.
+        textarea.value = this.displayValue();
+
         if (this.suggestion() && !this.useOverlay()) {
-          const textarea = this.textAreaRef().nativeElement;
           textarea.setSelectionRange(
             this.value().length,
             this.displayValue().length,
@@ -174,6 +179,8 @@ export class SmartTextArea implements FormValueControl<string> {
     if (this.suggestion() && this.suggestion().startsWith(event.key)) {
       // Advance suggestion -- insert the typed char and remove it from ghost text
       event.preventDefault();
+      this.pendingAbortController?.abort();
+      this.pendingAbortController = null;
       this.value.set(this.value() + event.key);
       this.suggestion.set(this.suggestion().slice(event.key.length));
 
@@ -204,6 +211,8 @@ export class SmartTextArea implements FormValueControl<string> {
     }
 
     event.preventDefault();
+    this.pendingAbortController?.abort();
+    this.pendingAbortController = null;
     this.value.set(this.value() + currentSuggestion);
     this.suggestion.set('');
 
@@ -274,11 +283,18 @@ export class SmartTextArea implements FormValueControl<string> {
     const textBefore = value.substring(0, selectionStart);
     const textAfter = value.substring(selectionStart);
     const userTurn = buildUserTurn(this.userRole(), textBefore, textAfter);
+    const valueAtCallTime = this.value();
 
     try {
       const raw = await this.session.prompt(userTurn, {
         signal: abortSignal,
       });
+
+      // Stale result guard: if the user edited text while waiting for AI,
+      // discard the suggestion to avoid showing it against changed content.
+      if (this.value() !== valueAtCallTime) {
+        return;
+      }
 
       const parsed = parseResponse(raw);
 
