@@ -8,6 +8,27 @@ RULES:
 3. If there isn't enough information to predict any words that the user would type next, just reply with the word NO_PREDICTION.
 4. NEVER invent new information. If you can't be sure what the user is about to type, ALWAYS stop the prediction with END_INSERTION.`;
 
+const MAX_SUGGESTION_CHARS = 500;
+
+/**
+ * Strips prompt-injection markers from developer-supplied strings (userRole,
+ * userPhrases) before they are embedded into model prompts.
+ *
+ * Strips: newlines (structural field delimiter), model control tokens
+ * (OK:[, ]END_INSERTION, NEED_INFO as a standalone word), structural field
+ * labels (ROLE:, USER_TEXT:), and collapses multi-caret runs to a single ^.
+ */
+export function sanitizeStructural(str: string): string {
+  return str
+    .replace(/\n/g, ' ')
+    .replace(/OK:\[/g, '')
+    .replace(/\]END_INSERTION/g, '')
+    .replace(/\bNEED_INFO\b/g, '')
+    .replace(/\bROLE:/g, '')
+    .replace(/\bUSER_TEXT:/g, '')
+    .replace(/\^{2,}/g, '^');
+}
+
 /**
  * Builds the initialPrompts array for LanguageModel.create().
  * System prompt + 6 N-shot user/assistant pairs are baked into the session.
@@ -19,7 +40,7 @@ export function buildInitialPrompts(
   let systemContent = SYSTEM_PROMPT;
 
   if (userPhrases && userPhrases.length > 0) {
-    const list = userPhrases.map((p) => `- ${p}`).join('\n');
+    const list = userPhrases.map((p) => `- ${sanitizeStructural(p)}`).join('\n');
     systemContent += '\nAlways try to use variations on the following phrases as part of the predictions:\n' + list;
   }
 
@@ -79,7 +100,11 @@ export function buildUserTurn(
   textBefore: string,
   textAfter: string,
 ): string {
-  return `ROLE: ${userRole}\nUSER_TEXT: ${textBefore}^^^${textAfter}`;
+  const safeRole = sanitizeStructural(userRole);
+  const safeTextBefore = textBefore.replace(/\^{2,}/g, '^');
+  const safeTextAfter = textAfter.replace(/\^{2,}/g, '^');
+
+  return `ROLE: ${safeRole}\nUSER_TEXT: ${safeTextBefore}^^^${safeTextAfter}`;
 }
 
 /**
@@ -105,22 +130,21 @@ export function parseResponse(raw: string): string {
   }
 
   if (raw.length > 4 && raw.startsWith('OK:[')) {
-    let text = raw.slice(4);
-
+    const text = raw.slice(4);
     const endMarker = text.indexOf(']END_INSERTION');
 
     if (endMarker >= 0) {
-      return text.slice(0, endMarker);
+      return text.slice(0, endMarker).slice(0, MAX_SUGGESTION_CHARS);
     }
 
     // Defensive: model may have dropped the stop sequence -- strip trailing ]
     const lastBracket = text.lastIndexOf(']');
 
     if (lastBracket >= 0) {
-      return text.slice(0, lastBracket);
+      return text.slice(0, lastBracket).slice(0, MAX_SUGGESTION_CHARS);
     }
 
-    return text;
+    return text.slice(0, MAX_SUGGESTION_CHARS);
   }
 
   return '';

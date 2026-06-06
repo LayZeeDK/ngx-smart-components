@@ -304,6 +304,9 @@ export class SmartTextArea implements FormValueControl<string> {
         availability(options?: LanguageModelCreateOptions): Promise<string>;
         create(options?: LanguageModelCreateOptions): Promise<LanguageModel>;
       };
+      // LanguageModel is a browser-native WICG Prompt API global (on-device, no egress).
+      // A page script able to replace this global already has full DOM access, so
+      // treating the browser global as trusted is the correct threat-model boundary.
       const languageModelApi = (globalThis as Record<string, unknown>)[
         'LanguageModel'
       ] as LMApi | undefined;
