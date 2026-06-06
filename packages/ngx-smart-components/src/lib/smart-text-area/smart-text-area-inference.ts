@@ -139,11 +139,11 @@ export function parseResponse(raw: string): string {
       return text.slice(0, endMarker).slice(0, MAX_SUGGESTION_CHARS);
     }
 
-    // Defensive: model may have dropped the stop sequence -- strip trailing ]
-    const lastBracket = text.lastIndexOf(']');
+    // Defensive: model may have dropped the stop sequence -- strip at first ]
+    const firstBracket = text.indexOf(']');
 
-    if (lastBracket >= 0) {
-      return text.slice(0, lastBracket).slice(0, MAX_SUGGESTION_CHARS);
+    if (firstBracket >= 0) {
+      return text.slice(0, firstBracket).slice(0, MAX_SUGGESTION_CHARS);
     }
 
     return text.slice(0, MAX_SUGGESTION_CHARS);

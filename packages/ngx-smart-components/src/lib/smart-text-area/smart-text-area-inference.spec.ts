@@ -153,8 +153,13 @@ describe('parseResponse', () => {
     expect(parseResponse('OK:[website at NEED_INFO]END_INSERTION')).toBe('');
   });
 
-  it('strips trailing ] defensively when stop sequence is absent', () => {
+  it('strips at first ] defensively when stop sequence is absent', () => {
     expect(parseResponse('OK:[great!]')).toBe('great!');
+  });
+
+  it('does not over-extract when model appends content after first ] (indexOf semantics)', () => {
+    // lastIndexOf would return 'great! extra]' but indexOf stops at the first ]
+    expect(parseResponse('OK:[great!] model notes]')).toBe('great!');
   });
 
   it('returns empty string for empty input', () => {

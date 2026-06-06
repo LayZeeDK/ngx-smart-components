@@ -112,6 +112,7 @@ export class SmartTextArea implements FormValueControl<string> {
   private session: LanguageModel | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingAbortController: AbortController | null = null;
+  private destroyed = false;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -174,6 +175,7 @@ export class SmartTextArea implements FormValueControl<string> {
     });
 
     destroyRef.onDestroy(() => {
+      this.destroyed = true;
       this.pendingAbortController?.abort();
 
       if (this.debounceTimer !== null) {
@@ -220,7 +222,11 @@ export class SmartTextArea implements FormValueControl<string> {
     }
   }
 
-  handleKeyUp(_event: KeyboardEvent): void {
+  handleKeyUp(event: KeyboardEvent): void {
+    if (['Alt', 'Control', 'Shift', 'Meta'].includes(event.key)) {
+      return;
+    }
+
     if (this.suggestion()) {
       return;
     }
@@ -296,61 +302,71 @@ export class SmartTextArea implements FormValueControl<string> {
       return;
     }
 
-    // Lazy session creation -- only when model is confirmed available
-    if (this.session === null) {
-      // Cast to a shape that accepts LanguageModelCreateOptions so that
-      // initialPrompts (not on LanguageModelCreateCoreOptions) is accepted.
-      type LMApi = {
-        availability(options?: LanguageModelCreateOptions): Promise<string>;
-        create(options?: LanguageModelCreateOptions): Promise<LanguageModel>;
-      };
-      // LanguageModel is a browser-native WICG Prompt API global (on-device, no egress).
-      // A page script able to replace this global already has full DOM access, so
-      // treating the browser global as trusted is the correct threat-model boundary.
-      const languageModelApi = (globalThis as Record<string, unknown>)[
-        'LanguageModel'
-      ] as LMApi | undefined;
-
-      const initialPrompts = buildInitialPrompts(this.userPhrases());
-      this.session = await tryCreateSession(languageModelApi, {
-        initialPrompts,
-      });
-      this.aiAvailable.set(this.session !== null);
-    }
-
-    if (!this.session) {
-      return;
-    }
-
-    this.pendingAbortController?.abort();
-    this.pendingAbortController = new AbortController();
-    const abortSignal = this.pendingAbortController.signal;
-
-    const textBefore = value.substring(0, selectionStart);
-    const textAfter = value.substring(selectionStart);
-    const userTurn = buildUserTurn(this.userRole(), textBefore, textAfter);
-    const valueAtCallTime = this.value();
-
     try {
+      // Session creation is inside try so any throw surfaces to the catch below.
+      if (this.session === null) {
+        // Cast to a shape that accepts LanguageModelCreateOptions so that
+        // initialPrompts (not on LanguageModelCreateCoreOptions) is accepted.
+        type LMApi = {
+          availability(options?: LanguageModelCreateOptions): Promise<string>;
+          create(options?: LanguageModelCreateOptions): Promise<LanguageModel>;
+        };
+        // LanguageModel is a browser-native WICG Prompt API global (on-device, no egress).
+        // A page script able to replace this global already has full DOM access, so
+        // treating the browser global as trusted is the correct threat-model boundary.
+        const languageModelApi = (globalThis as Record<string, unknown>)[
+          'LanguageModel'
+        ] as LMApi | undefined;
+
+        const initialPrompts = buildInitialPrompts(this.userPhrases());
+        this.session = await tryCreateSession(languageModelApi, {
+          initialPrompts,
+        });
+
+        // Liveness check after async gap: component may have been destroyed
+        // while tryCreateSession was awaiting. Destroy the freshly created session
+        // to prevent a resource leak -- onDestroy ran while session was null.
+        if (this.destroyed) {
+          this.session?.destroy();
+          this.session = null;
+          return;
+        }
+
+        this.aiAvailable.set(this.session !== null);
+      }
+
+      if (!this.session) {
+        return;
+      }
+
+      this.pendingAbortController?.abort();
+      this.pendingAbortController = new AbortController();
+      const abortSignal = this.pendingAbortController.signal;
+
+      const textBefore = value.substring(0, selectionStart);
+      const textAfter = value.substring(selectionStart);
+      const userTurn = buildUserTurn(this.userRole(), textBefore, textAfter);
+      const valueAtCallTime = this.value();
+
       const raw = await this.session.prompt(userTurn, {
         signal: abortSignal,
       });
 
-      // Stale result guard: if the user edited text while waiting for AI,
-      // discard the suggestion to avoid showing it against changed content.
-      if (this.value() !== valueAtCallTime) {
-        return;
-      }
+      // Gate on liveness AND stale-value guard after prompt await.
+      if (!this.destroyed && this.value() === valueAtCallTime) {
+        const parsed = parseResponse(raw);
 
-      const parsed = parseResponse(raw);
-
-      if (parsed) {
-        this.suggestion.set(parsed);
+        if (parsed) {
+          this.suggestion.set(parsed);
+        }
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
+
+      // Any non-abort failure (creation or prompt) marks AI as unavailable.
+      this.aiAvailable.set(false);
     } finally {
       this.pendingAbortController = null;
     }

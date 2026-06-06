@@ -309,6 +309,131 @@ describe('SmartTextArea', () => {
     });
   });
 
+  describe('modifier key handling', () => {
+    it('modifier-only keyup does not schedule AI request', async () => {
+      lmMock = makeLanguageModelMock(true);
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('test');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      textarea.focus();
+      textarea.setSelectionRange(4, 4);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      // Dispatch Shift keyup -- a modifier-only event that must not schedule AI
+      const event = new KeyboardEvent('keyup', { key: 'Shift', bubbles: true });
+      fixture.nativeElement.dispatchEvent(event);
+
+      // Advance well past debounce threshold -- if a timer was scheduled it would fire
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(lmMock.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session lifecycle', () => {
+    it('destroys session created mid-await when component is destroyed before create resolves', async () => {
+      lmMock = makeLanguageModelMock(true);
+
+      // Replace create with a deferred promise so we control when it resolves
+      let resolveMock!: (session: { destroy: ReturnType<typeof vi.fn>; prompt: ReturnType<typeof vi.fn> }) => void;
+      const deferred = new Promise<{ destroy: ReturnType<typeof vi.fn>; prompt: ReturnType<typeof vi.fn> }>(
+        (resolve) => {
+          resolveMock = resolve;
+        },
+      );
+      lmMock.create.mockReturnValue(deferred);
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('test');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      expect(textarea.value).toBe('test');
+      textarea.focus();
+      textarea.setSelectionRange(4, 4);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
+      );
+
+      // Advance past debounce -- requestSuggestion starts, create is called, deferred is pending
+      await vi.advanceTimersByTimeAsync(351);
+      expect(lmMock.create).toHaveBeenCalledTimes(1);
+
+      // Destroy the component while create is still pending (session is null at this point)
+      fixture.destroy();
+      currentFixture = null; // prevent afterEach double-cleanup
+
+      // Resolve the deferred with a session mock
+      const mockSession = { destroy: vi.fn(), prompt: vi.fn() };
+      resolveMock(mockSession);
+
+      // Flush microtask chain: deferred -> tryCreateSession -> requestSuggestion continuation
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // The post-await liveness guard must have called destroy on the newly created session
+      expect(mockSession.destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('sets aiAvailable to false when session creation throws a non-abort error', async () => {
+      lmMock = makeLanguageModelMock(true);
+      // Override create to reject -- factory default resolves, rejection path needs explicit override
+      lmMock.create.mockRejectedValue(new Error('Model error'));
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('test');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      expect(textarea.value).toBe('test');
+      textarea.focus();
+      textarea.setSelectionRange(4, 4);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
+      );
+
+      // Advance past debounce -- requestSuggestion fires, create rejects, catch sets aiAvailable false
+      await vi.advanceTimersByTimeAsync(351);
+      // Flush rejection microtask
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(component.aiAvailable()).toBe(false);
+    });
+  });
+
   describe('model binding via value signal', () => {
     it('value signal updates when set externally', async () => {
       const { component } = await createComponent();
