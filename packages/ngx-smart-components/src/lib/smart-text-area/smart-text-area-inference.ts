@@ -10,18 +10,31 @@ RULES:
 
 const MAX_SUGGESTION_CHARS = 500;
 
+/** Maximum number of user phrases baked into the session system prompt. */
+export const MAX_USER_PHRASES = 20;
+
+/** Maximum characters per user phrase after sanitization. */
+export const MAX_PHRASE_CHARS = 100;
+
 /**
  * Strips prompt-injection markers from strings before they are embedded into
  * model prompts (applies to userRole, userPhrases, and user-typed text).
+ * Also applied to model output in parseResponse to close the output
+ * trust-boundary half.
  *
- * Strips: newlines (structural field delimiter), model control tokens
- * (OK:[, ]END_INSERTION, NEED_INFO, NO_PREDICTION as standalone words),
+ * Strips: all Unicode line separators (CR, LF, NEL, LS, PS, VT, FF),
+ * model control tokens (OK:[, ]END_INSERTION, NEED_INFO, NO_PREDICTION),
  * structural field labels (ROLE:, USER_TEXT:), and collapses multi-caret
- * runs to a single ^.
+ * runs to a single ^. Applies NFKC normalization first to fold fullwidth
+ * compatibility equivalents (e.g., fullwidth 'O') before pattern strips.
+ *
+ * Residual: Cyrillic lookalike homoglyphs (e.g., Cyrillic O U+041E) are
+ * not compatibility-equivalent under NFKC and survive normalization.
  */
 export function sanitizeStructural(str: string): string {
   return str
-    .replace(/\n/g, ' ')
+    .normalize('NFKC')
+    .replace(/[\r\n\u0085\u2028\u2029\u000B\u000C]/g, ' ')
     .replace(/OK:\[/g, '')
     .replace(/\]END_INSERTION/g, '')
     .replace(/\bNEED_INFO\b/g, '')
@@ -42,7 +55,10 @@ export function buildInitialPrompts(
   let systemContent = SYSTEM_PROMPT;
 
   if (userPhrases && userPhrases.length > 0) {
-    const list = userPhrases.map((p) => `- ${sanitizeStructural(p)}`).join('\n');
+    const list = userPhrases
+      .slice(0, MAX_USER_PHRASES)
+      .map((p) => '- ' + sanitizeStructural(p).slice(0, MAX_PHRASE_CHARS))
+      .join('\n');
     systemContent += '\nAlways try to use variations on the following phrases as part of the predictions:\n' + list;
   }
 
@@ -136,17 +152,17 @@ export function parseResponse(raw: string): string {
     const endMarker = text.indexOf(']END_INSERTION');
 
     if (endMarker >= 0) {
-      return text.slice(0, endMarker).slice(0, MAX_SUGGESTION_CHARS);
+      return sanitizeStructural(text.slice(0, endMarker)).slice(0, MAX_SUGGESTION_CHARS);
     }
 
     // Defensive: model may have dropped the stop sequence -- strip at first ]
     const firstBracket = text.indexOf(']');
 
     if (firstBracket >= 0) {
-      return text.slice(0, firstBracket).slice(0, MAX_SUGGESTION_CHARS);
+      return sanitizeStructural(text.slice(0, firstBracket)).slice(0, MAX_SUGGESTION_CHARS);
     }
 
-    return text.slice(0, MAX_SUGGESTION_CHARS);
+    return sanitizeStructural(text).slice(0, MAX_SUGGESTION_CHARS);
   }
 
   return '';

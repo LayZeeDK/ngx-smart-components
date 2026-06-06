@@ -26,6 +26,15 @@ import {
   scrollTextAreaDownToCaretIfNeeded,
 } from './caret-util';
 
+// Cast to a shape that accepts LanguageModelCreateOptions so that
+// initialPrompts (not on LanguageModelCreateCoreOptions) is accepted.
+// File-scope placement allows the private class field to be typed without
+// a local type alias inside the method body.
+type LMApi = {
+  availability(options?: LanguageModelCreateOptions): Promise<string>;
+  create(options?: LanguageModelCreateOptions): Promise<LanguageModel>;
+};
+
 /**
  * An AI-powered textarea that suggests text completions using the browser's
  * on-device LanguageModel (WICG Prompt API). Integrates with Angular Signal
@@ -108,6 +117,15 @@ export class SmartTextArea implements FormValueControl<string> {
 
   readonly textAreaRef =
     viewChild.required<ElementRef<HTMLTextAreaElement>>('textarea');
+
+  // LanguageModel is a browser-native WICG Prompt API global (on-device, no egress).
+  // Captured once at construction -- the API registers synchronously at page-load
+  // (like navigator.geolocation). A page script able to replace this global already
+  // has full DOM access, so treating the browser global as trusted is the correct
+  // threat-model boundary. tryCreateSession returns null for undefined, so the
+  // component degrades gracefully when the API is absent.
+  private readonly lmApi: LMApi | undefined =
+    (globalThis as Record<string, unknown>)['LanguageModel'] as LMApi | undefined;
 
   private session: LanguageModel | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -309,22 +327,9 @@ export class SmartTextArea implements FormValueControl<string> {
     try {
       // Session creation is inside try so any throw surfaces to the catch below.
       if (this.session === null) {
-        // Cast to a shape that accepts LanguageModelCreateOptions so that
-        // initialPrompts (not on LanguageModelCreateCoreOptions) is accepted.
-        type LMApi = {
-          availability(options?: LanguageModelCreateOptions): Promise<string>;
-          create(options?: LanguageModelCreateOptions): Promise<LanguageModel>;
-        };
-        // LanguageModel is a browser-native WICG Prompt API global (on-device, no egress).
-        // A page script able to replace this global already has full DOM access, so
-        // treating the browser global as trusted is the correct threat-model boundary.
-        const languageModelApi = (globalThis as Record<string, unknown>)[
-          'LanguageModel'
-        ] as LMApi | undefined;
-
         const phrasesAtCallTime = JSON.stringify(this.userPhrases() ?? null);
         const initialPrompts = buildInitialPrompts(this.userPhrases());
-        this.session = await tryCreateSession(languageModelApi, {
+        this.session = await tryCreateSession(this.lmApi, {
           initialPrompts,
         });
 

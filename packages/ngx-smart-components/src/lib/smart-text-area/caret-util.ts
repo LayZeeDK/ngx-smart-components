@@ -89,11 +89,18 @@ export function scrollTextAreaDownToCaretIfNeeded(
 }
 
 /**
- * Inserts text at the current caret position.
+ * Inserts text at the current caret position in a textarea.
  *
- * Prefer execCommand('insertText') as it preserves the undo stack.
+ * Prefers execCommand('insertText') to preserve the undo stack.
  * Falls back to setRangeText when execCommand returns false (e.g., in
  * programmatic or off-screen contexts). The fallback forfeits undo history.
+ *
+ * **Security note:** The inserted text is written as plain text into a
+ * `<textarea>`, which is safe against XSS in that context. However,
+ * callers that subsequently use `textarea.value` in an `innerHTML`
+ * assignment, `document.write`, or a server-side template MUST
+ * HTML-escape the value before doing so. This function does not sanitize
+ * for HTML contexts.
  */
 export function insertTextAtCaretPosition(
   textArea: HTMLTextAreaElement,
