@@ -6,6 +6,7 @@ import {
   ViewEncapsulation,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   model,
@@ -21,6 +22,7 @@ import {
 } from './smart-text-area-inference';
 import {
   getCaretOffsetFromOffsetParent,
+  insertTextAtCaretPosition,
   scrollTextAreaDownToCaretIfNeeded,
 } from './caret-util';
 
@@ -37,10 +39,11 @@ import {
   selector: 'smart-text-area',
   imports: [],
   template: `
-    <textarea #textarea></textarea>
+    <textarea #textarea aria-autocomplete="inline"></textarea>
     @if (suggestion() && useOverlay()) {
       <div
         class="smart-textarea-suggestion-overlay"
+        aria-hidden="true"
         [style.top.px]="overlayTop()"
         [style.left.px]="overlayLeft()"
         (mousedown)="acceptSuggestion($event)"
@@ -71,7 +74,6 @@ import {
     '(keydown)': 'onKeyDown($event)',
     '(keyup)': 'handleKeyUp($event)',
     '(input)': 'onInput($event)',
-    'aria-autocomplete': 'both',
     '[attr.data-ai-available]': 'aiAvailable()',
   },
   encapsulation: ViewEncapsulation.Emulated,
@@ -113,6 +115,21 @@ export class SmartTextArea implements FormValueControl<string> {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+
+    // Invalidate session when userPhrases changes so initialPrompts are rebaked.
+    effect(() => {
+      this.userPhrases(); // track the input signal
+
+      if (this.session === null) {
+        return; // first run -- no session to tear down
+      }
+
+      this.pendingAbortController?.abort();
+      this.pendingAbortController = null;
+      this.session.destroy();
+      this.session = null;
+      this.aiAvailable.set(false);
+    });
 
     afterRenderEffect({
       earlyRead: () => {
@@ -161,6 +178,9 @@ export class SmartTextArea implements FormValueControl<string> {
   onInput(event: Event): void {
     const textarea = event.target as HTMLTextAreaElement;
     this.value.set(textarea.value);
+    // Clear stale ghost text -- non-keyboard inputs (speech-to-text, autofill)
+    // bypass onKeyDown so suggestion would otherwise persist as displayValue.
+    this.suggestion.set('');
   }
 
   onKeyDown(event: KeyboardEvent): void {
@@ -213,15 +233,29 @@ export class SmartTextArea implements FormValueControl<string> {
     event.preventDefault();
     this.pendingAbortController?.abort();
     this.pendingAbortController = null;
+
+    const textarea = this.textAreaRef().nativeElement;
+
+    if (this.useOverlay()) {
+      // Overlay mode: suggestion is not yet in the textarea -- insert via execCommand
+      // to preserve undo history. The fired 'input' event updates value() and clears
+      // suggestion(). The idempotent calls below cover the setRangeText fallback path
+      // (which does not fire 'input').
+      insertTextAtCaretPosition(textarea, currentSuggestion);
+      this.value.set(textarea.value);
+      this.suggestion.set('');
+      return;
+    }
+
+    // Inline mode: suggestion is already in textarea.value as a programmatic write-phase
+    // assignment. Signal mutation commits it. Undo history does not include the ghost text
+    // because the write phase used textarea.value = displayValue() (not execCommand).
     this.value.set(this.value() + currentSuggestion);
     this.suggestion.set('');
 
-    if (!this.useOverlay()) {
-      const textarea = this.textAreaRef().nativeElement;
-      const endPos = this.value().length;
-      textarea.setSelectionRange(endPos, endPos);
-      scrollTextAreaDownToCaretIfNeeded(textarea);
-    }
+    const endPos = this.value().length;
+    textarea.setSelectionRange(endPos, endPos);
+    scrollTextAreaDownToCaretIfNeeded(textarea);
   }
 
   private dismissSuggestion(): void {

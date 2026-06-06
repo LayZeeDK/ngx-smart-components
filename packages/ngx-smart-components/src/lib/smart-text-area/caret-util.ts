@@ -38,26 +38,26 @@ export function getCaretOffsetFromOffsetParent(elem: HTMLTextAreaElement): {
 
   document.body.appendChild(mirror);
 
-  const lineHeight =
-    parseFloat(computed.lineHeight) || parseFloat(computed.fontSize);
+  try {
+    const lineHeight =
+      parseFloat(computed.lineHeight) || parseFloat(computed.fontSize);
 
-  const result = {
-    top:
-      marker.offsetTop +
-      parseFloat(computed.borderTopWidth) +
-      elem.offsetTop -
-      elem.scrollTop,
-    left:
-      marker.offsetLeft +
-      parseFloat(computed.borderLeftWidth) +
-      elem.offsetLeft -
-      elem.scrollLeft,
-    height: lineHeight,
-  };
-
-  document.body.removeChild(mirror);
-
-  return result;
+    return {
+      top:
+        marker.offsetTop +
+        parseFloat(computed.borderTopWidth) +
+        elem.offsetTop -
+        elem.scrollTop,
+      left:
+        marker.offsetLeft +
+        parseFloat(computed.borderLeftWidth) +
+        elem.offsetLeft -
+        elem.scrollLeft,
+      height: lineHeight,
+    };
+  } finally {
+    document.body.removeChild(mirror);
+  }
 }
 
 /**

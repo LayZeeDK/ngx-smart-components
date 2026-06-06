@@ -101,6 +101,60 @@ describe('SmartTextArea', () => {
     expect(overlay).toBeNull();
   });
 
+  it('puts aria-autocomplete="inline" on the inner textarea, not the host', async () => {
+    const { fixture } = await createComponent();
+    const textarea = (fixture.nativeElement as HTMLElement).querySelector('textarea');
+    expect(textarea?.getAttribute('aria-autocomplete')).toBe('inline');
+    expect((fixture.nativeElement as HTMLElement).getAttribute('aria-autocomplete')).toBeNull();
+  });
+
+  describe('non-keyboard input handling', () => {
+    it('clears suggestion when input event fires (speech-to-text / autofill path)', async () => {
+      const { fixture, component } = await createComponent();
+      component.suggestion.set('great!');
+      fixture.detectChanges();
+
+      // Simulate speech-to-text or autofill firing an input event directly,
+      // bypassing onKeyDown which normally clears the suggestion
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+      textarea.value = 'spoken text';
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+
+      expect(component.suggestion()).toBe('');
+      expect(component.value()).toBe('spoken text');
+    });
+  });
+
+  describe('userPhrases session invalidation', () => {
+    it('destroys session and resets aiAvailable when userPhrases changes', async () => {
+      const { fixture, component } = await createComponent();
+
+      // Inject a live session to simulate post-init session state
+      const mockSession = { destroy: vi.fn(), prompt: vi.fn() };
+      (component as any).session = mockSession;
+      component.aiAvailable.set(true);
+
+      // Change the userPhrases input -- effect should tear down the session
+      fixture.componentRef.setInput('userPhrases', ['new phrase']);
+      await fixture.whenStable();
+
+      expect(mockSession.destroy).toHaveBeenCalledTimes(1);
+      expect(component.aiAvailable()).toBe(false);
+    });
+
+    it('does not throw when userPhrases changes before any session is created', async () => {
+      const { fixture } = await createComponent();
+
+      // No session has been created yet -- effect guard should prevent teardown
+      expect(() => {
+        fixture.componentRef.setInput('userPhrases', ['phrase']);
+      }).not.toThrow();
+    });
+  });
+
   describe('Tab key acceptance', () => {
     it('accepts suggestion on Tab and updates value', async () => {
       const { fixture, component } = await createComponent();
