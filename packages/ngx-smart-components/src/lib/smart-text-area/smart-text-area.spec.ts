@@ -46,6 +46,8 @@ describe('SmartTextArea', () => {
   });
 
   afterEach(() => {
+    // Always restore real timers even if a test failed before calling useRealTimers()
+    vi.useRealTimers();
     delete (globalThis as Record<string, unknown>)['LanguageModel'];
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
@@ -153,40 +155,73 @@ describe('SmartTextArea', () => {
   });
 
   describe('debounce', () => {
-    it('suggestion is empty immediately after keyup (debounce not yet fired)', async () => {
+    it('AI is not called before 350ms and IS called after', async () => {
+      // Make AI available so lmMock.create is the observable for timer firing
+      lmMock = makeLanguageModelMock(true);
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
       const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      // Set value and wait for afterRenderEffect write phase to update textarea.value
+      component.value.set('test');
       fixture.detectChanges();
+      await fixture.whenStable();
+      // rAF wait ensures afterRenderEffect has written displayValue() to textarea
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      textarea.focus();
+      textarea.setSelectionRange(4, 4); // cursor at end-of-line -- end-of-line guard passes
+
+      // Only fake setTimeout; leaving rAF real keeps fixture.whenStable() functional
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
 
       const event = new KeyboardEvent('keyup', { key: 'a', bubbles: true });
       fixture.nativeElement.dispatchEvent(event);
 
-      // Synchronously after keyup, suggestion must still be empty --
-      // requestSuggestion is debounced and has not fired yet
-      expect(component.suggestion()).toBe('');
+      // At 349ms: debounce has NOT fired -- AI create not called yet
+      await vi.advanceTimersByTimeAsync(349);
+      expect(lmMock.create).not.toHaveBeenCalled();
+
+      // At 350ms: debounce fires, requestSuggestion runs, AI session created
+      await vi.advanceTimersByTimeAsync(1);
+      expect(lmMock.create).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('end-of-line guard', () => {
-    it('suggestion stays empty when cursor is mid-line after keyup', async () => {
+    it('AI is not called when cursor is mid-line after debounce fires', async () => {
+      // Make AI available so the guard (not availability) is what blocks the call
+      lmMock = makeLanguageModelMock(true);
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
       const { fixture, component } = await createComponent();
 
-      // Position cursor in the middle of a line
       const textarea = (fixture.nativeElement as HTMLElement).querySelector(
         'textarea',
-      ) as HTMLTextAreaElement | null;
+      ) as HTMLTextAreaElement;
 
       component.value.set('hello world');
       fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-      if (textarea) {
-        textarea.setSelectionRange(5, 5); // mid-line
-      }
+      textarea.focus();
+      textarea.setSelectionRange(5, 5); // mid-line: 'hello|world'
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
 
       const event = new KeyboardEvent('keyup', { key: 'a', bubbles: true });
       fixture.nativeElement.dispatchEvent(event);
 
-      // Synchronously after keyup, suggestion is still empty (debounce not fired)
-      expect(component.suggestion()).toBe('');
+      // Advance past 350ms -- debounce fires, requestSuggestion runs,
+      // but end-of-line guard (cursor mid-line) returns before AI is called
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(lmMock.create).not.toHaveBeenCalled();
     });
   });
 
