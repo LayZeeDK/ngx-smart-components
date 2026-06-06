@@ -20,6 +20,9 @@ function makeLanguageModelMock(available = false) {
   return mock;
 }
 
+// Tracked so afterEach can await stability before tearing down
+let currentFixture: ComponentFixture<SmartTextArea> | null = null;
+
 async function createComponent(
   userRole = 'Customer service agent',
 ): Promise<{
@@ -31,10 +34,22 @@ async function createComponent(
   }).compileComponents();
 
   const fixture = TestBed.createComponent(SmartTextArea);
+  currentFixture = fixture;
   fixture.componentRef.setInput('userRole', userRole);
   await fixture.whenStable();
 
   return { fixture, component: fixture.componentInstance };
+}
+
+/**
+ * Wait for two animation frames so afterRenderEffect write phase completes.
+ * A single rAF may not be enough if the write phase is scheduled one frame
+ * after the CD run.
+ */
+async function waitForRenderEffect(): Promise<void> {
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
 }
 
 describe('SmartTextArea', () => {
@@ -45,9 +60,17 @@ describe('SmartTextArea', () => {
     (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
   });
 
-  afterEach(() => {
-    // Always restore real timers even if a test failed before calling useRealTimers()
+  afterEach(async () => {
+    // Restore real timers first so that whenStable() can use rAF
     vi.useRealTimers();
+
+    // Await stability before teardown to prevent pending rAF callbacks from
+    // afterRenderEffect firing against a destroyed fixture (cross-test flake)
+    if (currentFixture) {
+      await currentFixture.whenStable();
+      currentFixture = null;
+    }
+
     delete (globalThis as Record<string, unknown>)['LanguageModel'];
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
@@ -166,17 +189,21 @@ describe('SmartTextArea', () => {
         'textarea',
       ) as HTMLTextAreaElement;
 
-      // Set value and wait for afterRenderEffect write phase to update textarea.value
+      // Set value, render, then wait for afterRenderEffect write phase to set
+      // textarea.value = displayValue() before relying on selectionStart checks
       component.value.set('test');
       fixture.detectChanges();
       await fixture.whenStable();
-      // rAF wait ensures afterRenderEffect has written displayValue() to textarea
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await waitForRenderEffect();
+
+      // Guard: confirm textarea DOM value reflects signal before proceeding
+      expect(textarea.value).toBe('test');
 
       textarea.focus();
-      textarea.setSelectionRange(4, 4); // cursor at end-of-line -- end-of-line guard passes
+      textarea.setSelectionRange(4, 4); // cursor at end of 'test' -- end-of-line guard passes
 
       // Only fake setTimeout; leaving rAF real keeps fixture.whenStable() functional
+      // (Angular GitHub #55295: faking rAF causes whenStable() to hang in browser mode)
       vi.useFakeTimers({ toFake: ['setTimeout'] });
 
       const event = new KeyboardEvent('keyup', { key: 'a', bubbles: true });
@@ -186,15 +213,15 @@ describe('SmartTextArea', () => {
       await vi.advanceTimersByTimeAsync(349);
       expect(lmMock.create).not.toHaveBeenCalled();
 
-      // At 350ms: debounce fires, requestSuggestion runs, AI session created
-      await vi.advanceTimersByTimeAsync(1);
+      // Cross 350ms boundary (351ms total) -- debounce fires, session created
+      await vi.advanceTimersByTimeAsync(2);
       expect(lmMock.create).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('end-of-line guard', () => {
     it('AI is not called when cursor is mid-line after debounce fires', async () => {
-      // Make AI available so the guard (not availability) is what blocks the call
+      // Make AI available so the guard (not unavailability) blocks the call
       lmMock = makeLanguageModelMock(true);
       (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
 
@@ -207,7 +234,10 @@ describe('SmartTextArea', () => {
       component.value.set('hello world');
       fixture.detectChanges();
       await fixture.whenStable();
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await waitForRenderEffect();
+
+      // Guard: confirm textarea DOM value reflects signal before proceeding
+      expect(textarea.value).toBe('hello world');
 
       textarea.focus();
       textarea.setSelectionRange(5, 5); // mid-line: 'hello|world'
