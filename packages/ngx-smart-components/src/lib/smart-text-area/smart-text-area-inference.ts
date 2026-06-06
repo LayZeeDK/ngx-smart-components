@@ -41,11 +41,12 @@ export function sanitizeStructural(str: string): string {
     .normalize('NFKC')
     .replace(/[\r\n\u0085\u2028\u2029\u000B\u000C]/g, ' ');
 
-  // Token strips repeat until fixpoint so nested/split markers cannot
-  // reassemble (e.g., OK:OK:[[ -> OK:[ after one pass). Capped at 5
-  // iterations to bound keystroke-path latency.
+  // Token strips repeat until true fixpoint: every iteration either removes
+  // at least one character (converges) or exits. No count cap is needed --
+  // convergence is guaranteed because the string can only shrink, and
+  // upstream character limits (MAX_PHRASE_CHARS, MAX_SUGGESTION_CHARS) bound
+  // the worst-case iteration count to O(input_length / min_pattern_length).
   let prev: string;
-  let iterations = 0;
 
   do {
     prev = str;
@@ -56,8 +57,7 @@ export function sanitizeStructural(str: string): string {
       .replace(/\bNO_PREDICTION\b/g, '')
       .replace(/\bROLE:/g, '')
       .replace(/\bUSER_TEXT:/g, '');
-    iterations++;
-  } while (str !== prev && iterations < 5);
+  } while (str !== prev);
 
   // Caret collapse runs after the loop. Collapses runs of 3+ carets
   // (the cursor sentinel length) to a single ^ to prevent fake sentinel
