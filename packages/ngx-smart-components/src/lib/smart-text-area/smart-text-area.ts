@@ -116,12 +116,21 @@ export class SmartTextArea implements FormValueControl<string> {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    // Invalidate session when userPhrases changes so initialPrompts are rebaked.
+    // Invalidate session when userPhrases content changes so initialPrompts are rebaked.
+    // JSON serialization guards against new-reference-equal arrays (e.g., a parent
+    // that passes [userPhrases]="['phrase']" in a template expression creates a new
+    // array reference on every CD cycle; comparing serialized content prevents thrash).
+    let lastPhraseKey: string | null = null;
     effect(() => {
-      this.userPhrases(); // track the input signal
+      const phraseKey = JSON.stringify(this.userPhrases() ?? null);
+
+      if (phraseKey === lastPhraseKey) {
+        return; // content unchanged -- skip teardown
+      }
+      lastPhraseKey = phraseKey;
 
       if (this.session === null) {
-        return; // first run -- no session to tear down
+        return; // no session to tear down yet
       }
 
       this.pendingAbortController?.abort();
