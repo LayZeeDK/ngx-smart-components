@@ -3,12 +3,15 @@ import * as path from 'node:path';
 
 // Captured from Playwright 1.59.1 via:
 // node -e "const m=require('./node_modules/playwright-core/lib/server/chromium/chromiumSwitches');console.log(m.chromiumSwitches().find(s=>s.startsWith('--disable-features=')))"
-// Regenerate this constant after upgrading Playwright.
+// Regenerate after upgrading Playwright; update all three constants below together.
+const PLAYWRIGHT_DISABLED_BASE =
+  'AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument';
+
 export const PLAYWRIGHT_DISABLE_FEATURES =
-  '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints';
+  `--disable-features=${PLAYWRIGHT_DISABLED_BASE},OptimizationHints`;
 
 export const DISABLE_FEATURES_WITHOUT_OPT_HINTS =
-  '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument';
+  `--disable-features=${PLAYWRIGHT_DISABLED_BASE}`;
 
 // Removing PLAYWRIGHT_DISABLE_FEATURES from Playwright defaults is required because it includes
 // OptimizationHints which disables the on-device model system entirely. We also remove
@@ -52,8 +55,7 @@ export const allProfiles: BrowserProfile[] = [
     profileDir: '.playwright-profiles/msedge-dev',
     args: [
       '--enable-features=AIPromptAPI',
-      '--disable-features=OnDeviceModelPerformanceParams',
-      DISABLE_FEATURES_WITHOUT_OPT_HINTS,
+      `--disable-features=OnDeviceModelPerformanceParams,${PLAYWRIGHT_DISABLED_BASE}`,
       '--disable-background-networking',
       '--disable-component-update',
     ],

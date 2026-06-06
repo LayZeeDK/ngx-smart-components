@@ -11,6 +11,9 @@ Works with any Built-in AI API global (Summarizer, Writer, Rewriter,
 Translator, LanguageDetector, LanguageModel). Pass the global object itself
 -- `typeof` naturally handles feature detection when the global is undefined.
 
+**Contract:** returns `null` for all non-`"available"` states; never triggers a download.
+Use inside feature components that consume an AI API.
+
 ```javascript
 async function tryCreateSession(api, options = {}) {
   if (typeof api === 'undefined') {
@@ -30,6 +33,9 @@ async function tryCreateSession(api, options = {}) {
 ```
 
 ## Bootstrap provisioning
+
+**Contract:** passes `"downloadable"` through to trigger a model download.
+Use only from provisioning contexts (setup scripts, a dedicated download UI) -- never from feature components.
 
 Use `create()` with a `monitor` callback only in a dedicated bootstrap context
 (setup script, app init, or a "Download AI model" button) -- not inside

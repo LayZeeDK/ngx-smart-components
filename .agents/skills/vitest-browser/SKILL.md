@@ -156,11 +156,11 @@ provider: playwright({
     args: [
       // Edge Dev: enable all 4 supported Edge AI APIs
       '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
-      '--disable-features=OnDeviceModelPerformanceParams',
-      // Re-add Playwright's default --disable-features without OptimizationHints (captured from
-      // Playwright 1.59.1; regenerate after upgrading Playwright:
+      // Disable Edge-specific perf params AND re-add Playwright's defaults without OptimizationHints
+      // in ONE flag (Chromium last-wins for duplicate --disable-features; do NOT split into two).
+      // String captured from Playwright 1.59.1; regenerate after upgrading Playwright:
       //   node -e "const m=require('./node_modules/playwright-core/lib/server/chromium/chromiumSwitches');console.log(m.chromiumSwitches().find(s=>s.startsWith('--disable-features=')))")
-      '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument',
+      '--disable-features=OnDeviceModelPerformanceParams,AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument',
     ],
     ignoreDefaultArgs: [
       '--disable-field-trial-config',
