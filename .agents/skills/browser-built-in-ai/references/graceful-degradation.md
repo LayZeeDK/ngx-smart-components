@@ -174,7 +174,7 @@ if (typeof Proofreader === 'undefined') {
   const availability = await Proofreader.availability();
   if (availability === 'available') {
     const proofreader = await Proofreader.create();
-    const suggestions = await proofreader.proofread(text);
+    const corrections = await proofreader.proofread(text);
     proofreader.destroy();
   } else {
     // Hide proofreading feature
