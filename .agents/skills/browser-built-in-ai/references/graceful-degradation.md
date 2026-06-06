@@ -32,6 +32,9 @@ if (availability !== 'available') {
 const session = await LanguageModel.create(options);
 ```
 
+To trigger and monitor a model download (setup scripts, a "Download AI model"
+button), see `## Bootstrap provisioning` below -- do not add `monitor` here.
+
 ## Bootstrap provisioning
 
 **Contract:** passes `"downloadable"` through to trigger a model download.
@@ -164,7 +167,7 @@ if (typeof LanguageModel === 'undefined') {
   }
 }
 
-// Proofreader (Chrome OT 141-145 only)
+// Proofreader (Chrome OT 141-145 only -- verify trial is still active before shipping)
 if (typeof Proofreader === 'undefined') {
   // Hide proofreading feature
 } else {
