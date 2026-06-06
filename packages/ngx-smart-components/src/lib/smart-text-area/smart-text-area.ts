@@ -302,6 +302,10 @@ export class SmartTextArea implements FormValueControl<string> {
       return;
     }
 
+    // Hoisted outside try/catch so finally can compare identity regardless of
+    // which code path threw. Undefined until the prompt path assigns it.
+    let controller: AbortController | undefined;
+
     try {
       // Session creation is inside try so any throw surfaces to the catch below.
       if (this.session === null) {
@@ -340,8 +344,10 @@ export class SmartTextArea implements FormValueControl<string> {
       }
 
       this.pendingAbortController?.abort();
-      this.pendingAbortController = new AbortController();
-      const abortSignal = this.pendingAbortController.signal;
+      // Assign to the hoisted local so the finally identity check works even when
+      // a concurrent requestSuggestion overwrites pendingAbortController.
+      controller = new AbortController();
+      this.pendingAbortController = controller;
 
       const textBefore = value.substring(0, selectionStart);
       const textAfter = value.substring(selectionStart);
@@ -349,7 +355,7 @@ export class SmartTextArea implements FormValueControl<string> {
       const valueAtCallTime = this.value();
 
       const raw = await this.session.prompt(userTurn, {
-        signal: abortSignal,
+        signal: controller.signal,
       });
 
       // Gate on liveness AND stale-value guard after prompt await.
@@ -368,7 +374,11 @@ export class SmartTextArea implements FormValueControl<string> {
       // Any non-abort failure (creation or prompt) marks AI as unavailable.
       this.aiAvailable.set(false);
     } finally {
-      this.pendingAbortController = null;
+      // Only null the field if this invocation still owns it; a concurrent
+      // requestSuggestion may have already replaced it with a newer controller.
+      if (this.pendingAbortController === controller) {
+        this.pendingAbortController = null;
+      }
     }
   }
 }
