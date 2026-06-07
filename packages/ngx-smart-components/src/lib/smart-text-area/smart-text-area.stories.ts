@@ -178,6 +178,10 @@ export const CharAdvance: Story = {
       // Ghost text still active: selection spans the remaining suggestion.
       expect(textarea.selectionStart).toBeLessThan(textarea.selectionEnd!);
     }, { timeout: 2000 });
+
+    // Blur for defensive consistency: if the suggestion were ever sliced to
+    // empty, handleKeyUp would arm a debounce -- blur cancels it.
+    textarea.blur();
   },
 };
 
