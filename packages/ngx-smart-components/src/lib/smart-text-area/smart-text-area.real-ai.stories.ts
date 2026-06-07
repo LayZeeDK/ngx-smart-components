@@ -61,6 +61,7 @@ export const RealAISuggestion: Story = {
 
     if (!(await isRealAIAvailable())) {
       console.info('SmartTextArea RealAI: skipping, no AI model available');
+      textarea.blur();
       return;
     }
 
@@ -97,6 +98,7 @@ export const RealAITabAccept: Story = {
 
     if (!(await isRealAIAvailable())) {
       console.info('SmartTextArea RealAI: skipping, no AI model available');
+      textarea.blur();
       return;
     }
 
