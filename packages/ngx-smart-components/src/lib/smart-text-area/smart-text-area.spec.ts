@@ -637,6 +637,9 @@ describe('SmartTextArea', () => {
       await Promise.resolve();
       await Promise.resolve();
 
+      // Guard: confirm create was called so the stale-value scenario is real (not vacuous).
+      expect(lmMock.create).toHaveBeenCalled();
+
       // Mutate value while prompt is pending (sync signal write, no timer needed).
       component.value.set('changed value');
 
