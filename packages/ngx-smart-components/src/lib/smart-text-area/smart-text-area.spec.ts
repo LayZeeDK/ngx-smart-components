@@ -10,6 +10,10 @@ import {
 } from 'vitest';
 import { SmartTextArea } from './smart-text-area';
 
+// TODO: add stale-phrases race test with vi.useFakeTimers() -- see smart-textarea-story-coverage.plan.md deferred item.
+// The race condition in requestSuggestion() (lines 378-387) requires controlling timing of async
+// session creation relative to a userPhrases change; story play functions cannot reliably do this.
+
 function makeLanguageModelMock(available = false) {
   const mock = {
     availability: vi.fn().mockResolvedValue(available ? 'available' : 'unavailable'),
