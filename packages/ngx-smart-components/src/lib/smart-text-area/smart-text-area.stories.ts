@@ -37,6 +37,9 @@ const meta: Meta<SmartTextArea> = {
   component: SmartTextArea,
   title: 'SmartTextArea',
   tags: ['autodocs', 'ai'],
+  args: {
+    value: '',
+  },
   async beforeEach() {
     (globalThis as Record<string, unknown>)['LanguageModel'] = createMockLanguageModel(
       ' for your help',
@@ -74,7 +77,9 @@ export const CustomerServiceAgent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
-    const host = canvasElement.querySelector('smart-text-area')!;
+    const hostEl = canvasElement.querySelector('smart-text-area');
+    await expect(hostEl).not.toBeNull();
+    const host = hostEl as HTMLElement;
 
     await userEvent.click(textarea);
     await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
@@ -96,7 +101,9 @@ export const CasualFriend: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
-    const host = canvasElement.querySelector('smart-text-area')!;
+    const hostEl = canvasElement.querySelector('smart-text-area');
+    await expect(hostEl).not.toBeNull();
+    const host = hostEl as HTMLElement;
 
     await userEvent.click(textarea);
     await userEvent.type(textarea, 'Hey, how are', { delay: 0 });
@@ -118,7 +125,9 @@ export const EmptyState: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
-    const host = canvasElement.querySelector('smart-text-area')!;
+    const hostEl = canvasElement.querySelector('smart-text-area');
+    await expect(hostEl).not.toBeNull();
+    const host = hostEl as HTMLElement;
 
     await expect(textarea).toBeInTheDocument();
     await expect(textarea.value).toBe('');
@@ -145,9 +154,9 @@ export const TabAccept: Story = {
 
     await userEvent.keyboard('{Tab}');
 
-    expect(textarea.value).toBe('Thank you for your help');
-    expect(textarea.selectionStart).toBe(textarea.value.length);
-    expect(textarea.selectionStart).toBe(textarea.selectionEnd);
+    await expect(textarea.value).toBe('Thank you for your help');
+    await expect(textarea.selectionStart).toBe(textarea.value.length);
+    await expect(textarea.selectionStart).toBe(textarea.selectionEnd);
 
     // Blur cancels the 350ms debounce that handleKeyUp(Tab) starts once suggestion
     // clears -- requestSuggestion's focus guard does not block a focused textarea.
@@ -222,42 +231,48 @@ export const OverlayMode: Story = {
       ],
     }),
   ],
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
 
-    await userEvent.click(textarea);
-    await userEvent.type(textarea, 'Thank you', { delay: 0 });
+    await step('Type and wait for overlay', async () => {
+      await userEvent.click(textarea);
+      await userEvent.type(textarea, 'Thank you', { delay: 0 });
 
-    // In overlay mode: textarea holds only user text; overlay div shows suggestion.
-    await waitFor(
-      () => {
-        const overlay = canvasElement.querySelector(
-          '.smart-textarea-suggestion-overlay',
-        );
-        expect(overlay).not.toBeNull();
-        expect(overlay!.textContent).toContain('for your help');
-        expect(textarea.value).toBe('Thank you');
-      },
-      { timeout: 2000 },
-    );
+      // In overlay mode: textarea holds only user text; overlay div shows suggestion.
+      await waitFor(
+        () => {
+          const overlay = canvasElement.querySelector(
+            '.smart-textarea-suggestion-overlay',
+          );
+          expect(overlay).not.toBeNull();
+          expect(overlay!.textContent).toContain('for your help');
+          expect(textarea.value).toBe('Thank you');
+        },
+        { timeout: 2000 },
+      );
+    });
 
-    // Click overlay to accept suggestion. acceptSuggestion calls event.preventDefault()
-    // to keep textarea focused, so execCommand inserts at caret position 9 (end of 'Thank you').
-    const overlay = canvasElement.querySelector(
-      '.smart-textarea-suggestion-overlay',
-    )!;
-    await userEvent.click(overlay);
+    await step('Click overlay to accept', async () => {
+      // Click overlay to accept suggestion. acceptSuggestion calls event.preventDefault()
+      // to keep textarea focused, so execCommand inserts at caret position 9 (end of 'Thank you').
+      const overlay = canvasElement.querySelector(
+        '.smart-textarea-suggestion-overlay',
+      )!;
+      await userEvent.click(overlay);
+    });
 
-    await waitFor(
-      () => {
-        expect(textarea.value).toBe('Thank you for your help');
-        expect(
-          canvasElement.querySelector('.smart-textarea-suggestion-overlay'),
-        ).toBeNull();
-      },
-      { timeout: 2000 },
-    );
+    await step('Assert acceptance', async () => {
+      await waitFor(
+        () => {
+          expect(textarea.value).toBe('Thank you for your help');
+          expect(
+            canvasElement.querySelector('.smart-textarea-suggestion-overlay'),
+          ).toBeNull();
+        },
+        { timeout: 2000 },
+      );
+    });
   },
 };
 

@@ -11,6 +11,9 @@ const meta: Meta<SmartTextArea> = {
   component: SmartTextArea,
   title: 'SmartTextArea/RealAI',
   tags: ['ai'],
+  args: {
+    value: '',
+  },
   render: (args) => ({
     props: args,
     template: `
@@ -49,16 +52,19 @@ export const RealAISuggestion: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
-    const host = canvasElement.querySelector('smart-text-area')!;
+    const hostEl = canvasElement.querySelector('smart-text-area');
+    await expect(hostEl).not.toBeNull();
+    const host = hostEl as HTMLElement;
 
     if (!(await isRealAIAvailable())) {
+      console.info('SmartTextArea RealAI: skipping, no AI model available');
       return;
     }
 
     await userEvent.click(textarea);
     await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
 
-    expect(document.activeElement).toBe(textarea);
+    await expect(document.activeElement).toBe(textarea);
 
     await waitFor(
       () => expect(host).toHaveAttribute('data-ai-available', 'true'),
@@ -81,16 +87,19 @@ export const RealAITabAccept: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
-    const host = canvasElement.querySelector('smart-text-area')!;
+    const hostEl = canvasElement.querySelector('smart-text-area');
+    await expect(hostEl).not.toBeNull();
+    const host = hostEl as HTMLElement;
 
     if (!(await isRealAIAvailable())) {
+      console.info('SmartTextArea RealAI: skipping, no AI model available');
       return;
     }
 
     await userEvent.click(textarea);
     await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
 
-    expect(document.activeElement).toBe(textarea);
+    await expect(document.activeElement).toBe(textarea);
 
     await waitFor(
       () => expect(host).toHaveAttribute('data-ai-available', 'true'),
@@ -106,9 +115,9 @@ export const RealAITabAccept: Story = {
 
     await userEvent.keyboard('{Tab}');
 
-    expect(textarea.value).toBe(valueBeforeTab);
-    expect(textarea.selectionStart).toBe(textarea.selectionEnd);
-    expect(textarea.selectionStart).toBe(valueBeforeTab.length);
+    await expect(textarea.value).toBe(valueBeforeTab);
+    await expect(textarea.selectionStart).toBe(textarea.selectionEnd);
+    await expect(textarea.selectionStart).toBe(valueBeforeTab.length);
 
     textarea.blur();
   },
