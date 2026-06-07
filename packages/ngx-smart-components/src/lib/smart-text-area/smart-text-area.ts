@@ -358,6 +358,7 @@ export class SmartTextArea implements FormValueControl<string> {
         this._session.set(
           await tryCreateSession(this.lmApi, {
             initialPrompts,
+            expectedOutputs: [{ type: 'text', languages: ['en'] }],
           }),
         );
 

@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SmartTextArea } from './smart-text-area';
 
 type LMAvailabilityCheck = {
-  availability(): Promise<string>;
+  availability(options?: { expectedOutputs?: Array<{ type: string; languages?: string[] }> }): Promise<string>;
 };
 
 const meta: Meta<SmartTextArea> = {
@@ -42,7 +42,8 @@ async function isRealAIAvailable(): Promise<boolean> {
     return false;
   }
 
-  return (await lm.availability()) === 'available';
+  // 'en' is supported by both Chrome (English, Spanish, Japanese) and Edge (de, en, es, fr, ja).
+  return (await lm.availability({ expectedOutputs: [{ type: 'text', languages: ['en'] }] })) === 'available';
 }
 
 export const RealAISuggestion: Story = {
