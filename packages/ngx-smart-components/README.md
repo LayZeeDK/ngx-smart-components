@@ -20,4 +20,4 @@ Browser AI tests (`test-chrome`, `test-edge`) require Chrome Beta and Edge Dev w
 
 ## API
 
-See the [root README](../../README.md) for the full public API documentation including `NgxSmartComponents`, `isModelReady`, and `tryCreateSession`.
+See the [root README](../../README.md) for the full public API documentation including `SmartTextArea`, `isModelReady`, and `tryCreateSession`.

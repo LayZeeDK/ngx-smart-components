@@ -15,25 +15,29 @@ Peer dependency: `@angular/core ^21.2.0`.
 Import the standalone component directly:
 
 ```ts
-import { NgxSmartComponents } from 'ngx-smart-components';
+import { SmartTextArea } from 'ngx-smart-components';
 
 @Component({
-  imports: [NgxSmartComponents],
-  template: ` <smart-ngx-smart-components [label]="'Hello'" (activated)="onActivated()" /> `,
+  imports: [SmartTextArea],
+  template: `
+    <smart-text-area
+      [userRole]="'customer support agent'"
+      [(value)]="draftText"
+    />
+  `,
 })
 export class AppComponent {
-  onActivated() {
-    console.log('activated');
-  }
+  draftText = '';
 }
 ```
 
 ### API
 
-| Member      | Kind   | Type     | Description                                           |
-| ----------- | ------ | -------- | ----------------------------------------------------- |
-| `label`     | input  | `string` | Label text displayed in the component. Default: `''`. |
-| `activated` | output | `void`   | Emitted when the user activates the component.        |
+| Member        | Kind   | Type       | Required | Description                                                                        |
+| ------------- | ------ | ---------- | -------- | ---------------------------------------------------------------------------------- |
+| `userRole`    | input  | `string`   | yes      | Primes the AI with user context for relevant completions (e.g. `'support agent'`). |
+| `userPhrases` | input  | `string[]` | no       | Stock phrases the AI should prefer when generating suggestions.                    |
+| `value`       | model  | `string`   | no       | Two-way bindable text value (raw user-typed text, excluding ghost suggestion).     |
 
 ## Browser Built-in AI utilities
 
