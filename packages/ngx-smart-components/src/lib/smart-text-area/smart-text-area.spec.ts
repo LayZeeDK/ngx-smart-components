@@ -532,4 +532,159 @@ describe('SmartTextArea', () => {
       expect(component.displayValue()).toBe('hello ');
     });
   });
+
+  describe('overlay mode acceptance', () => {
+    it('inserts suggestion and clears it on overlay mousedown', async () => {
+      const { fixture, component } = await createComponent('Customer service agent', true);
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('hello ');
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      textarea.focus();
+      textarea.setSelectionRange(6, 6);
+
+      (component as any)._suggestion.set('world');
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      const overlay = (fixture.nativeElement as HTMLElement).querySelector(
+        '.smart-textarea-suggestion-overlay',
+      ) as HTMLElement;
+      expect(overlay).not.toBeNull();
+
+      overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await fixture.whenStable();
+
+      expect(component.value()).toBe('hello world');
+      expect(component.suggestion()).toBe('');
+    });
+  });
+
+  describe('requestSuggestion guards', () => {
+    it('does not create session when textarea loses focus before debounce fires', async () => {
+      lmMock = makeLanguageModelMock(true);
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('test');
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      // Per advisor Critical: focus first so blur() actually moves activeElement.
+      textarea.focus();
+      textarea.setSelectionRange(4, 4);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
+      );
+
+      textarea.blur();
+
+      await vi.advanceTimersByTimeAsync(351);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(lmMock.create).not.toHaveBeenCalled();
+    });
+
+    it('discards suggestion when value changes while prompt is pending', async () => {
+      lmMock = makeLanguageModelMock(true);
+      let resolvePrompt!: (value: string) => void;
+      lmMock.create.mockResolvedValue({
+        prompt: vi.fn().mockReturnValue(
+          new Promise<string>((r) => {
+            resolvePrompt = r;
+          }),
+        ),
+        destroy: vi.fn(),
+      });
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('initial ');
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      textarea.focus();
+      textarea.setSelectionRange(8, 8);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
+      );
+
+      // Advance debounce; flush microtasks for availability() + create() async steps.
+      await vi.advanceTimersByTimeAsync(351);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Mutate value while prompt is pending (sync signal write, no timer needed).
+      component.value.set('changed value');
+
+      // Resolve prompt -- stale-value guard should discard the suggestion.
+      resolvePrompt('OK:[suggestion]END_INSERTION');
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(component.suggestion()).toBe('');
+    });
+
+    it('destroys session and resets aiAvailable when prompt rejects', async () => {
+      lmMock = makeLanguageModelMock(true);
+      const destroyMock = vi.fn();
+      lmMock.create.mockResolvedValue({
+        prompt: vi.fn().mockRejectedValue(new Error('Prompt failure')),
+        destroy: destroyMock,
+      });
+      (globalThis as Record<string, unknown>)['LanguageModel'] = lmMock;
+
+      const { fixture, component } = await createComponent();
+
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
+        'textarea',
+      ) as HTMLTextAreaElement;
+
+      component.value.set('test');
+      await fixture.whenStable();
+      await waitForRenderEffect();
+
+      textarea.focus();
+      textarea.setSelectionRange(4, 4);
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
+      );
+
+      // Flush through session creation and prompt rejection.
+      await vi.advanceTimersByTimeAsync(351);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(destroyMock).toHaveBeenCalledTimes(1);
+      expect(component.aiAvailable()).toBe(false);
+    });
+  });
 });

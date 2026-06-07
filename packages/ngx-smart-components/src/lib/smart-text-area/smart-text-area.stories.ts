@@ -241,6 +241,23 @@ export const OverlayMode: Story = {
       },
       { timeout: 2000 },
     );
+
+    // Click overlay to accept suggestion. acceptSuggestion calls event.preventDefault()
+    // to keep textarea focused, so execCommand inserts at caret position 9 (end of 'Thank you').
+    const overlay = canvasElement.querySelector(
+      '.smart-textarea-suggestion-overlay',
+    )!;
+    await userEvent.click(overlay);
+
+    await waitFor(
+      () => {
+        expect(textarea.value).toBe('Thank you for your help');
+        expect(
+          canvasElement.querySelector('.smart-textarea-suggestion-overlay'),
+        ).toBeNull();
+      },
+      { timeout: 2000 },
+    );
   },
 };
 
