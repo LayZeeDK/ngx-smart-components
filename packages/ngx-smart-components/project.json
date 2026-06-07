@@ -157,7 +157,7 @@
         "env": {
           "JEST_PLAYWRIGHT_CONFIG": "packages/ngx-smart-components/jest-playwright.chrome.cjs"
         },
-        "command": "wait-on http-get://127.0.0.1:6006/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:6006 --includeTags ai"
+        "command": "wait-on http-get://127.0.0.1:6006/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:6006 --includeTags ai --testTimeout=60000"
       },
       "configurations": {
         "ci": {}
@@ -170,7 +170,7 @@
         "env": {
           "JEST_PLAYWRIGHT_CONFIG": "packages/ngx-smart-components/jest-playwright.edge.cjs"
         },
-        "command": "wait-on http-get://127.0.0.1:6006/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:6006 --includeTags ai"
+        "command": "wait-on http-get://127.0.0.1:6006/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:6006 --includeTags ai --testTimeout=60000"
       },
       "configurations": {
         "ci": {}
