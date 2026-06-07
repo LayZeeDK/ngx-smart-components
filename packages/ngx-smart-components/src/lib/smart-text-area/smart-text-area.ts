@@ -11,8 +11,10 @@ import {
   input,
   model,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { FormValueControl } from '@angular/forms/signals';
 import { tryCreateSession } from '../browser-ai/availability';
 import {
@@ -98,13 +100,22 @@ export class SmartTextArea implements FormValueControl<string> {
   /** Form model value -- the raw user-typed text, excluding any suggestion ghost text. */
   readonly value = model<string>('');
 
-  readonly suggestion = signal<string>('');
-  readonly overlayTop = signal<number>(0);
-  readonly overlayLeft = signal<number>(0);
-  readonly aiAvailable = signal<boolean>(false);
+  private readonly _suggestion = signal<string>('');
+  readonly suggestion = this._suggestion.asReadonly();
 
-  /** True when the device has a coarse pointer (touch). Set at component init. */
-  readonly useOverlay = signal<boolean>(matchMedia('(pointer: coarse)').matches);
+  private readonly _overlayTop = signal<number>(0);
+  readonly overlayTop = this._overlayTop.asReadonly();
+
+  private readonly _overlayLeft = signal<number>(0);
+  readonly overlayLeft = this._overlayLeft.asReadonly();
+
+  // Active LanguageModel session. Derived signals read this reactively.
+  private readonly _session = signal<LanguageModel | null>(null);
+  readonly aiAvailable = computed(() => this._session() !== null);
+
+  private readonly _useOverlay = signal<boolean>(false);
+  /** True when the device has a coarse pointer (touch). Initialized and kept reactive in constructor. */
+  readonly useOverlay = this._useOverlay.asReadonly();
 
   /**
    * In inline mode: value + suggestion drives the textarea so ghost text is
@@ -118,6 +129,14 @@ export class SmartTextArea implements FormValueControl<string> {
   readonly textAreaRef =
     viewChild.required<ElementRef<HTMLTextAreaElement>>('textarea');
 
+  // Memoized serialization of userPhrases for value-equality change detection.
+  // computed() caches the string result and only notifies dependents when the
+  // JSON content changes -- reference-equal arrays with identical content do
+  // not trigger teardown.
+  private readonly _phraseKey = computed(() =>
+    JSON.stringify(this.userPhrases() ?? null),
+  );
+
   // LanguageModel is a browser-native WICG Prompt API global (on-device, no egress).
   // Captured once at construction -- the API registers synchronously at page-load
   // (like navigator.geolocation). A page script able to replace this global already
@@ -127,7 +146,7 @@ export class SmartTextArea implements FormValueControl<string> {
   private readonly lmApi: LMApi | undefined =
     (globalThis as Record<string, unknown>)['LanguageModel'] as LMApi | undefined;
 
-  private session: LanguageModel | null = null;
+  private readonly mediaMatcher = inject(MediaMatcher);
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingAbortController: AbortController | null = null;
   private destroyed = false;
@@ -135,28 +154,32 @@ export class SmartTextArea implements FormValueControl<string> {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
+    // Initialize useOverlay reactively via MediaMatcher (CDK -- SSR-safe, DI-overridable).
+    // A change listener keeps the signal current when the user switches input devices
+    // or when pointer type changes (e.g., tablet with external keyboard attached).
+    const mql = this.mediaMatcher.matchMedia('(pointer: coarse)');
+    this._useOverlay.set(mql.matches);
+    const pointerHandler = (e: MediaQueryListEvent) =>
+      this._useOverlay.set(e.matches);
+    mql.addEventListener('change', pointerHandler);
+
     // Invalidate session when userPhrases content changes so initialPrompts are rebaked.
-    // JSON serialization guards against new-reference-equal arrays (e.g., a parent
-    // that passes [userPhrases]="['phrase']" in a template expression creates a new
-    // array reference on every CD cycle; comparing serialized content prevents thrash).
-    let lastPhraseKey: string | null = null;
+    // _phraseKey is read tracked (the trigger); _session is read via untracked() to avoid
+    // subscribing as a reactive dependency. Without untracked, setting _session to a new
+    // session would re-run this effect and immediately destroy the session just created.
     effect(() => {
-      const phraseKey = JSON.stringify(this.userPhrases() ?? null);
+      const _ = this._phraseKey(); // tracked -- triggers on phrase content change
 
-      if (phraseKey === lastPhraseKey) {
-        return; // content unchanged -- skip teardown
-      }
-      lastPhraseKey = phraseKey;
+      const currentSession = untracked(() => this._session());
 
-      if (this.session === null) {
+      if (currentSession === null) {
         return; // no session to tear down yet
       }
 
       this.pendingAbortController?.abort();
       this.pendingAbortController = null;
-      this.session.destroy();
-      this.session = null;
-      this.aiAvailable.set(false);
+      currentSession.destroy();
+      this._session.set(null);
     });
 
     afterRenderEffect({
@@ -173,8 +196,8 @@ export class SmartTextArea implements FormValueControl<string> {
         const caretPos = caretPosSignal();
 
         if (caretPos) {
-          this.overlayTop.set(caretPos.top);
-          this.overlayLeft.set(caretPos.left);
+          this._overlayTop.set(caretPos.top);
+          this._overlayLeft.set(caretPos.left);
         }
 
         const textarea = this.textAreaRef().nativeElement;
@@ -193,6 +216,7 @@ export class SmartTextArea implements FormValueControl<string> {
     });
 
     destroyRef.onDestroy(() => {
+      mql.removeEventListener('change', pointerHandler);
       this.destroyed = true;
       this.pendingAbortController?.abort();
 
@@ -200,7 +224,7 @@ export class SmartTextArea implements FormValueControl<string> {
         clearTimeout(this.debounceTimer);
       }
 
-      this.session?.destroy();
+      this._session()?.destroy();
     });
   }
 
@@ -209,7 +233,7 @@ export class SmartTextArea implements FormValueControl<string> {
     this.value.set(textarea.value);
     // Clear stale ghost text -- non-keyboard inputs (speech-to-text, autofill)
     // bypass onKeyDown so suggestion would otherwise persist as displayValue.
-    this.suggestion.set('');
+    this._suggestion.set('');
   }
 
   onKeyDown(event: KeyboardEvent): void {
@@ -231,7 +255,7 @@ export class SmartTextArea implements FormValueControl<string> {
       this.pendingAbortController?.abort();
       this.pendingAbortController = null;
       this.value.set(this.value() + event.key);
-      this.suggestion.set(this.suggestion().slice(event.key.length));
+      this._suggestion.set(this.suggestion().slice(event.key.length));
 
       const textarea = this.textAreaRef().nativeElement;
       scrollTextAreaDownToCaretIfNeeded(textarea);
@@ -276,7 +300,7 @@ export class SmartTextArea implements FormValueControl<string> {
       // (which does not fire 'input').
       insertTextAtCaretPosition(textarea, currentSuggestion);
       this.value.set(textarea.value);
-      this.suggestion.set('');
+      this._suggestion.set('');
       return;
     }
 
@@ -284,7 +308,7 @@ export class SmartTextArea implements FormValueControl<string> {
     // assignment. Signal mutation commits it. Undo history does not include the ghost text
     // because the write phase used textarea.value = displayValue() (not execCommand).
     this.value.set(this.value() + currentSuggestion);
-    this.suggestion.set('');
+    this._suggestion.set('');
 
     const endPos = this.value().length;
     textarea.setSelectionRange(endPos, endPos);
@@ -300,7 +324,7 @@ export class SmartTextArea implements FormValueControl<string> {
       this.debounceTimer = null;
     }
 
-    this.suggestion.set('');
+    this._suggestion.set('');
   }
 
   private async requestSuggestion(): Promise<void> {
@@ -326,19 +350,23 @@ export class SmartTextArea implements FormValueControl<string> {
 
     try {
       // Session creation is inside try so any throw surfaces to the catch below.
-      if (this.session === null) {
+      if (this._session() === null) {
+        // Capture the call-time phrase key before the async gap -- _phraseKey()
+        // returns the current computed value which may change while awaiting.
         const phrasesAtCallTime = JSON.stringify(this.userPhrases() ?? null);
         const initialPrompts = buildInitialPrompts(this.userPhrases());
-        this.session = await tryCreateSession(this.lmApi, {
-          initialPrompts,
-        });
+        this._session.set(
+          await tryCreateSession(this.lmApi, {
+            initialPrompts,
+          }),
+        );
 
         // Liveness check after async gap: component may have been destroyed
         // while tryCreateSession was awaiting. Destroy the freshly created session
         // to prevent a resource leak -- onDestroy ran while session was null.
         if (this.destroyed) {
-          this.session?.destroy();
-          this.session = null;
+          this._session()?.destroy();
+          this._session.set(null);
           return;
         }
 
@@ -348,8 +376,8 @@ export class SmartTextArea implements FormValueControl<string> {
         // an immediate retry so the fresh phrases are used without waiting for
         // the next user keystroke.
         if (JSON.stringify(this.userPhrases() ?? null) !== phrasesAtCallTime) {
-          this.session?.destroy();
-          this.session = null;
+          this._session()?.destroy();
+          this._session.set(null);
 
           if (document.activeElement === textarea) {
             this.debounceTimer = setTimeout(() => this.requestSuggestion(), 0);
@@ -357,11 +385,11 @@ export class SmartTextArea implements FormValueControl<string> {
 
           return;
         }
-
-        this.aiAvailable.set(this.session !== null);
       }
 
-      if (!this.session) {
+      const session = this._session();
+
+      if (!session) {
         return;
       }
 
@@ -376,7 +404,7 @@ export class SmartTextArea implements FormValueControl<string> {
       const userTurn = buildUserTurn(this.userRole(), textBefore, textAfter);
       const valueAtCallTime = this.value();
 
-      const raw = await this.session.prompt(userTurn, {
+      const raw = await session.prompt(userTurn, {
         signal: controller.signal,
       });
 
@@ -385,7 +413,7 @@ export class SmartTextArea implements FormValueControl<string> {
         const parsed = parseResponse(raw);
 
         if (parsed) {
-          this.suggestion.set(parsed);
+          this._suggestion.set(parsed);
         }
       }
     } catch (err) {
@@ -393,8 +421,10 @@ export class SmartTextArea implements FormValueControl<string> {
         return;
       }
 
-      // Any non-abort failure (creation or prompt) marks AI as unavailable.
-      this.aiAvailable.set(false);
+      // Any non-abort failure (creation or prompt) -- clear the session so
+      // the next keystroke can attempt recovery with a fresh session.
+      this._session()?.destroy();
+      this._session.set(null);
     } finally {
       // Only null the field if this invocation still owns it; a concurrent
       // requestSuggestion may have already replaced it with a newer controller.

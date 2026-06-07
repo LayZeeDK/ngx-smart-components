@@ -2,6 +2,7 @@
   "name": "ngx-smart-components",
   "version": "0.0.1",
   "peerDependencies": {
+    "@angular/cdk": "^21.0.0",
     "@angular/core": "^21.2.0"
   },
   "sideEffects": false

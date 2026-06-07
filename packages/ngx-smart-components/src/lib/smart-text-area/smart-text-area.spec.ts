@@ -1,3 +1,4 @@
+import { MediaMatcher } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   afterEach,
@@ -20,17 +21,31 @@ function makeLanguageModelMock(available = false) {
   return mock;
 }
 
+function makeMediaMatcherStub(matches: boolean) {
+  return {
+    matchMedia: (_q: string) => ({
+      matches,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  };
+}
+
 // Tracked so afterEach can await stability before tearing down
 let currentFixture: ComponentFixture<SmartTextArea> | null = null;
 
 async function createComponent(
   userRole = 'Customer service agent',
+  mediaMatches = false,
 ): Promise<{
   fixture: ComponentFixture<SmartTextArea>;
   component: SmartTextArea;
 }> {
   await TestBed.configureTestingModule({
     imports: [SmartTextArea],
+    providers: [
+      { provide: MediaMatcher, useValue: makeMediaMatcherStub(mediaMatches) },
+    ],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(SmartTextArea);
@@ -94,7 +109,7 @@ describe('SmartTextArea', () => {
 
   it('does not render overlay when suggestion is empty', async () => {
     const { fixture } = await createComponent();
-    fixture.detectChanges();
+    await fixture.whenStable();
     const overlay = fixture.nativeElement.querySelector(
       '.smart-textarea-suggestion-overlay',
     );
@@ -111,8 +126,9 @@ describe('SmartTextArea', () => {
   describe('non-keyboard input handling', () => {
     it('clears suggestion when input event fires (speech-to-text / autofill path)', async () => {
       const { fixture, component } = await createComponent();
-      component.suggestion.set('great!');
-      fixture.detectChanges();
+      // Seed internal suggestion state for the test
+      (component as any)._suggestion.set('great!');
+      await fixture.whenStable();
 
       // Simulate speech-to-text or autofill firing an input event directly,
       // bypassing onKeyDown which normally clears the suggestion
@@ -134,8 +150,9 @@ describe('SmartTextArea', () => {
 
       // Inject a live session to simulate post-init session state
       const mockSession = { destroy: vi.fn(), prompt: vi.fn() };
-      (component as any).session = mockSession;
-      component.aiAvailable.set(true);
+      (component as any)._session.set(mockSession);
+      // aiAvailable is now computed -- it becomes true automatically
+      expect(component.aiAvailable()).toBe(true);
 
       // Change the userPhrases input -- effect should tear down the session
       fixture.componentRef.setInput('userPhrases', ['new phrase']);
@@ -159,8 +176,8 @@ describe('SmartTextArea', () => {
     it('accepts suggestion on Tab and updates value', async () => {
       const { fixture, component } = await createComponent();
       component.value.set('hello ');
-      component.suggestion.set('great!');
-      fixture.detectChanges();
+      (component as any)._suggestion.set('great!');
+      await fixture.whenStable();
 
       const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true });
       fixture.nativeElement.dispatchEvent(event);
@@ -173,7 +190,7 @@ describe('SmartTextArea', () => {
     it('does nothing on Tab when no suggestion is active', async () => {
       const { fixture, component } = await createComponent();
       component.value.set('hello');
-      fixture.detectChanges();
+      await fixture.whenStable();
 
       const beforeValue = component.value();
       const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true });
@@ -187,8 +204,8 @@ describe('SmartTextArea', () => {
   describe('suggestion dismissal', () => {
     it('dismisses suggestion on non-matching non-modifier keydown', async () => {
       const { fixture, component } = await createComponent();
-      component.suggestion.set('great!');
-      fixture.detectChanges();
+      (component as any)._suggestion.set('great!');
+      await fixture.whenStable();
 
       const event = new KeyboardEvent('keydown', { key: 'x', bubbles: true });
       fixture.nativeElement.dispatchEvent(event);
@@ -200,8 +217,8 @@ describe('SmartTextArea', () => {
     it('value is unchanged after dismissal', async () => {
       const { fixture, component } = await createComponent();
       component.value.set('hello');
-      component.suggestion.set('great!');
-      fixture.detectChanges();
+      (component as any)._suggestion.set('great!');
+      await fixture.whenStable();
 
       const event = new KeyboardEvent('keydown', { key: 'x', bubbles: true });
       fixture.nativeElement.dispatchEvent(event);
@@ -215,8 +232,8 @@ describe('SmartTextArea', () => {
     it('advances suggestion when typed key matches first char', async () => {
       const { fixture, component } = await createComponent();
       component.value.set('hello ');
-      component.suggestion.set('great!');
-      fixture.detectChanges();
+      (component as any)._suggestion.set('great!');
+      await fixture.whenStable();
 
       const event = new KeyboardEvent('keydown', {
         key: 'g',
@@ -246,7 +263,6 @@ describe('SmartTextArea', () => {
       // Set value, render, then wait for afterRenderEffect write phase to set
       // textarea.value = displayValue() before relying on selectionStart checks
       component.value.set('test');
-      fixture.detectChanges();
       await fixture.whenStable();
       await waitForRenderEffect();
 
@@ -286,7 +302,6 @@ describe('SmartTextArea', () => {
       ) as HTMLTextAreaElement;
 
       component.value.set('hello world');
-      fixture.detectChanges();
       await fixture.whenStable();
       await waitForRenderEffect();
 
@@ -321,7 +336,6 @@ describe('SmartTextArea', () => {
       ) as HTMLTextAreaElement;
 
       component.value.set('test');
-      fixture.detectChanges();
       await fixture.whenStable();
       await waitForRenderEffect();
 
@@ -362,7 +376,6 @@ describe('SmartTextArea', () => {
       ) as HTMLTextAreaElement;
 
       component.value.set('test');
-      fixture.detectChanges();
       await fixture.whenStable();
       await waitForRenderEffect();
 
@@ -416,7 +429,6 @@ describe('SmartTextArea', () => {
       ) as HTMLTextAreaElement;
 
       component.value.set('test');
-      fixture.detectChanges();
       await fixture.whenStable();
       await waitForRenderEffect();
 
@@ -469,7 +481,6 @@ describe('SmartTextArea', () => {
       ) as HTMLTextAreaElement;
 
       component.value.set('test');
-      fixture.detectChanges();
       await fixture.whenStable();
       await waitForRenderEffect();
 
@@ -483,7 +494,7 @@ describe('SmartTextArea', () => {
         new KeyboardEvent('keyup', { key: 'a', bubbles: true }),
       );
 
-      // Advance past debounce -- requestSuggestion fires, create rejects, catch sets aiAvailable false
+      // Advance past debounce -- requestSuggestion fires, create rejects, catch clears session
       await vi.advanceTimersByTimeAsync(351);
       // Flush rejection microtask
       await Promise.resolve();
@@ -501,18 +512,19 @@ describe('SmartTextArea', () => {
     });
 
     it('displayValue includes suggestion in inline mode', async () => {
-      const { component } = await createComponent();
-      component.useOverlay.set(false);
+      // Use (component as any)._suggestion to seed internal state for pure computed test
+      const { component } = await createComponent('Customer service agent', false);
       component.value.set('hello ');
-      component.suggestion.set('world');
+      (component as any)._suggestion.set('world');
       expect(component.displayValue()).toBe('hello world');
     });
 
     it('displayValue excludes suggestion in overlay mode', async () => {
-      const { component } = await createComponent();
-      component.useOverlay.set(true);
+      // Use (component as any)._suggestion to seed internal state for pure computed test;
+      // overlay mode is controlled via the MediaMatcher stub (mediaMatches: true)
+      const { component } = await createComponent('Customer service agent', true);
       component.value.set('hello ');
-      component.suggestion.set('world');
+      (component as any)._suggestion.set('world');
       expect(component.displayValue()).toBe('hello ');
     });
   });
