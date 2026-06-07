@@ -78,7 +78,7 @@ export const CustomerServiceAgent: Story = {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
-    await expect(hostEl).not.toBeNull();
+    await expect(hostEl).toBeInTheDocument();
     const host = hostEl as HTMLElement;
 
     await userEvent.click(textarea);
@@ -102,7 +102,7 @@ export const CasualFriend: Story = {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
-    await expect(hostEl).not.toBeNull();
+    await expect(hostEl).toBeInTheDocument();
     const host = hostEl as HTMLElement;
 
     await userEvent.click(textarea);
@@ -126,7 +126,7 @@ export const EmptyState: Story = {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
-    await expect(hostEl).not.toBeNull();
+    await expect(hostEl).toBeInTheDocument();
     const host = hostEl as HTMLElement;
 
     await expect(textarea).toBeInTheDocument();

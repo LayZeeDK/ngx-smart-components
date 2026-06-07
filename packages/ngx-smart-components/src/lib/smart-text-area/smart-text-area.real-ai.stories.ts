@@ -53,7 +53,7 @@ export const RealAISuggestion: Story = {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
-    await expect(hostEl).not.toBeNull();
+    await expect(hostEl).toBeInTheDocument();
     const host = hostEl as HTMLElement;
 
     if (!(await isRealAIAvailable())) {
@@ -88,7 +88,7 @@ export const RealAITabAccept: Story = {
     const canvas = within(canvasElement);
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
-    await expect(hostEl).not.toBeNull();
+    await expect(hostEl).toBeInTheDocument();
     const host = hostEl as HTMLElement;
 
     if (!(await isRealAIAvailable())) {
