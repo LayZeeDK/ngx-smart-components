@@ -1,16 +1,6 @@
 // Must be .cjs -- @storybook/test-runner reads this via require() regardless of project type.
-// Constants are inlined (not imported from browser-profiles) to avoid a TS build step at runtime.
-const PLAYWRIGHT_DISABLE_FEATURES =
-  '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints';
-const DISABLE_FEATURES_WITHOUT_OPT_HINTS =
-  '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter';
-const AI_IGNORE_DEFAULT_ARGS = [
-  PLAYWRIGHT_DISABLE_FEATURES,
-  '--disable-field-trial-config',
-  '--disable-background-networking',
-  '--disable-component-update',
-];
-
+// --disable-features string captured from Playwright 1.59.1; regenerate after upgrading Playwright:
+//   node -e "const m=require('./node_modules/playwright-core/lib/server/chromium/chromiumSwitches');console.log(m.chromiumSwitches().find(s=>s.startsWith('--disable-features=')))")
 module.exports = {
   browsers: ['chromium'],
   launchType: 'PERSISTENT',
@@ -19,13 +9,22 @@ module.exports = {
     channel: 'msedge-dev',
     headless: false,
     args: [
-      '--enable-features=AIPromptAPI',
-      '--disable-features=OnDeviceModelPerformanceParams',
-      DISABLE_FEATURES_WITHOUT_OPT_HINTS,
+      // Edge Dev: enable all 4 supported Edge AI APIs
+      '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
+      // Disable Edge-specific perf params AND re-add Playwright's defaults without OptimizationHints
+      // in ONE flag (Chromium last-wins for duplicate --disable-features; do NOT split into two).
+      '--disable-features=OnDeviceModelPerformanceParams,AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument',
+    ],
+    ignoreDefaultArgs: [
+      // Playwright injects --disable-field-trial-config which blocks AI feature flag propagation
+      '--disable-field-trial-config',
+      // Playwright injects these networking/update flags -- remove them so the AI service can start
       '--disable-background-networking',
       '--disable-component-update',
+      // Playwright injects this with OptimizationHints which disables the on-device model system
+      // entirely; ignore it and re-add it without OptimizationHints in the args entry above
+      '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints',
     ],
-    ignoreDefaultArgs: AI_IGNORE_DEFAULT_ARGS,
     timeout: 60000,
   },
 };

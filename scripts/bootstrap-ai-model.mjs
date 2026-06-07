@@ -19,14 +19,18 @@ import { fileURLToPath } from 'node:url';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-const PLAYWRIGHT_DISABLE_FEATURES =
-  '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints';
+// Full playwright default --disable-features string WITH OptimizationHints (for ignoreDefaultArgs).
+// Regenerate after upgrading playwright-core:
+//   node -e "const m=require('./node_modules/playwright-core/lib/server/chromium/chromiumSwitches');console.log(m.chromiumSwitches().find(s=>s.startsWith('--disable-features=')))")
+const PLAYWRIGHT_DISABLE_FEATURES_WITH_OPT_HINTS =
+  '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints';
 
+// Same string WITHOUT OptimizationHints (for args -- re-enable the on-device model system).
 const DISABLE_FEATURES_WITHOUT_OPT_HINTS =
-  '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter';
+  '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument';
 
 const AI_IGNORE_DEFAULT_ARGS = [
-  PLAYWRIGHT_DISABLE_FEATURES,
+  PLAYWRIGHT_DISABLE_FEATURES_WITH_OPT_HINTS,
   '--disable-field-trial-config',
   '--disable-background-networking',
   '--disable-component-update',
@@ -79,10 +83,8 @@ const BROWSER_CONFIGS = {
     channel: 'chrome-beta',
     gpuPage: 'chrome://gpu',
     args: [
-      '--enable-features=OptimizationGuideOnDeviceModel,PromptAPIForGeminiNano',
+      '--enable-features=OptimizationGuideOnDeviceModel,PromptAPIForGeminiNano,AISummarizationAPI,AIWriterAPI,AIRewriterAPI,TranslationAPI,LanguageDetectionAPI,AIProofreadingAPI',
       DISABLE_FEATURES_WITHOUT_OPT_HINTS,
-      '--disable-background-networking',
-      '--disable-component-update',
     ],
     flags: ['optimization-guide-on-device-model@1', 'prompt-api-for-gemini-nano@1'],
   },
@@ -90,11 +92,8 @@ const BROWSER_CONFIGS = {
     channel: 'msedge-dev',
     gpuPage: 'edge://gpu',
     args: [
-      '--enable-features=AIPromptAPI',
-      '--disable-features=OnDeviceModelPerformanceParams',
-      DISABLE_FEATURES_WITHOUT_OPT_HINTS,
-      '--disable-background-networking',
-      '--disable-component-update',
+      '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
+      '--disable-features=OnDeviceModelPerformanceParams,AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument',
     ],
     flags: [
       'edge-llm-prompt-api-for-phi-mini@1',
