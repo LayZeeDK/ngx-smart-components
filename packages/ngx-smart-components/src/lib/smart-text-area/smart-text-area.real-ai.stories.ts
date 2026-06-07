@@ -54,16 +54,17 @@ export const RealAISuggestion: Story = {
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
     await expect(hostEl).toBeInTheDocument();
-    const host = hostEl as HTMLElement;
+
+    await userEvent.click(textarea);
+    await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
+    await expect(textarea.value).toBe('Thank you for cont');
 
     if (!(await isRealAIAvailable())) {
       console.info('SmartTextArea RealAI: skipping, no AI model available');
       return;
     }
 
-    await userEvent.click(textarea);
-    await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
-
+    const host = hostEl as HTMLElement;
     await expect(document.activeElement).toBe(textarea);
 
     await waitFor(
@@ -89,16 +90,17 @@ export const RealAITabAccept: Story = {
     const textarea = canvas.getByRole('textbox') as HTMLTextAreaElement;
     const hostEl = canvasElement.querySelector('smart-text-area');
     await expect(hostEl).toBeInTheDocument();
-    const host = hostEl as HTMLElement;
+
+    await userEvent.click(textarea);
+    await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
+    await expect(textarea.value).toBe('Thank you for cont');
 
     if (!(await isRealAIAvailable())) {
       console.info('SmartTextArea RealAI: skipping, no AI model available');
       return;
     }
 
-    await userEvent.click(textarea);
-    await userEvent.type(textarea, 'Thank you for cont', { delay: 0 });
-
+    const host = hostEl as HTMLElement;
     await expect(document.activeElement).toBe(textarea);
 
     await waitFor(
