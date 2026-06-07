@@ -421,8 +421,10 @@ export class SmartTextArea implements FormValueControl<string> {
         return;
       }
 
-      // Any non-abort failure (creation or prompt) -- clear the session so
-      // the next keystroke can attempt recovery with a fresh session.
+      // Any non-abort failure (creation or prompt) -- abort any in-flight request,
+      // then clear the session so the next keystroke can attempt recovery.
+      this.pendingAbortController?.abort();
+      this.pendingAbortController = null;
       this._session()?.destroy();
       this._session.set(null);
     } finally {
