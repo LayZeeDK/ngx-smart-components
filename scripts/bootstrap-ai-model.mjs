@@ -81,20 +81,23 @@ function seedLocalState(profileDir, flags) {
 const BROWSER_CONFIGS = {
   'msedge-canary': {
     channel: 'msedge-canary',
-    gpuPage: 'edge://gpu',
+    // on-device-internals shows Foundational Model state + perf class (better signal than edge://gpu).
+    gpuPage: 'edge://on-device-internals',
     args: [
       // Aion-1.0-Instruct (CPU-only): available from 150.0.4070+.
-      // Aion uses its own CPU-only genai_config -- no --disable-gpu needed.
+      // Do NOT add --disable-features here: disabling OnDeviceModelPerformanceParams would
+      // override the BypassPerfRequirement flag (@2), and disabling OptimizationHints (handled
+      // via AI_IGNORE_DEFAULT_ARGS) would break model-criteria registration.
       '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
-      `--disable-features=OnDeviceModelPerformanceParams,${DISABLE_FEATURES_WITHOUT_OPT_HINTS.replace('--disable-features=','')}`,
     ],
     flags: [
-      // Correct internal ID for "Enable prerelease on-device language model" flag.
-      // Scraped from edge://flags in Canary 150.0.4077.0 -- swaps backing model to Aion-1.0-Instruct.
+      // "Enable prerelease on-device language model" -- swaps backing model to Aion-1.0-Instruct.
       'edge-llm-on-device-model-prerelease@1',
       // Keep Phi-4-mini flag -- it gates the Prompt API surface; Aion flag overrides the model.
       'edge-llm-prompt-api-for-phi-mini@1',
-      'edge-llm-on-device-model-performance-param@1',
+      // @2 = "Enabled BypassPerfRequirement" -> compatible_on_device_performance_classes=*.
+      // This skips the device-perf-class gate the Adreno X1-85 ("Very Low") fails. @1 is NOT enough.
+      'edge-llm-on-device-model-performance-param@2',
       'edge-llm-on-device-model-debug-logs@1',
     ],
   },
@@ -105,7 +108,10 @@ const BROWSER_CONFIGS = {
       '--enable-features=OptimizationGuideOnDeviceModel,PromptAPIForGeminiNano,AISummarizationAPI,AIWriterAPI,AIRewriterAPI,TranslationAPI,LanguageDetectionAPI,AIProofreadingAPI',
       DISABLE_FEATURES_WITHOUT_OPT_HINTS,
     ],
-    flags: ['optimization-guide-on-device-model@1', 'prompt-api-for-gemini-nano@1'],
+    flags: [
+      'optimization-guide-on-device-model@1',
+      'prompt-api-for-gemini-nano@1',
+    ],
   },
   'msedge-dev': {
     channel: 'msedge-dev',
@@ -115,7 +121,7 @@ const BROWSER_CONFIGS = {
       // AIPromptAPIMultimodalInput + OnDeviceModelService route through CPU service,
       // bypassing the Phi-4-mini VRAM check that fails on Qualcomm Adreno (shared RAM).
       '--enable-features=AIPromptAPI,AIPromptAPIMultimodalInput,OnDeviceModelService,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
-      `--disable-features=OnDeviceModelPerformanceParams,${DISABLE_FEATURES_WITHOUT_OPT_HINTS.replace('--disable-features=','')}`,
+      `--disable-features=OnDeviceModelPerformanceParams,${DISABLE_FEATURES_WITHOUT_OPT_HINTS.replace('--disable-features=', '')}`,
     ],
     flags: [
       // Aion-1.0-Instruct (CPU-only; no VRAM requirement) -- available in 150.0.4070+.
@@ -147,7 +153,9 @@ async function main() {
   const extraArgs = (values['extra-arg'] ?? []).map(validateExtraArg);
 
   if (!browser || !BROWSER_CONFIGS[browser]) {
-    console.error(`Error: --browser must be one of: ${Object.keys(BROWSER_CONFIGS).join(', ')}`);
+    console.error(
+      `Error: --browser must be one of: ${Object.keys(BROWSER_CONFIGS).join(', ')}`,
+    );
     process.exit(1);
   }
 
@@ -157,16 +165,27 @@ async function main() {
   }
 
   const resolvedProfile = path.resolve(profileDir);
-  const allowedBase = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.playwright-profiles');
+  const allowedBase = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '.playwright-profiles',
+  );
 
-  if (!resolvedProfile.startsWith(allowedBase + path.sep) && resolvedProfile !== allowedBase) {
-    console.error(`Error: --profile must be under .playwright-profiles/. Got: ${profileDir}`);
+  if (
+    !resolvedProfile.startsWith(allowedBase + path.sep) &&
+    resolvedProfile !== allowedBase
+  ) {
+    console.error(
+      `Error: --profile must be under .playwright-profiles/. Got: ${profileDir}`,
+    );
     process.exit(1);
   }
 
   if (values['perf-param'] !== undefined) {
     if (!/^\d+$/.test(values['perf-param'])) {
-      console.error(`Error: --perf-param must be a non-negative integer with no leading zeros. Got: ${values['perf-param']}`);
+      console.error(
+        `Error: --perf-param must be a non-negative integer with no leading zeros. Got: ${values['perf-param']}`,
+      );
       process.exit(1);
     }
   }
@@ -179,14 +198,18 @@ async function main() {
   const launchArgs = [...config.args, ...extraArgs];
 
   if (values['perf-param'] !== undefined) {
-    launchArgs.push(`--edge-llm-on-device-model-performance-param=${values['perf-param']}`);
+    launchArgs.push(
+      `--edge-llm-on-device-model-performance-param=${values['perf-param']}`,
+    );
   }
 
   if (values['disable-gpu']) {
     launchArgs.push('--disable-gpu');
   }
 
-  console.log(`Launching ${browser} with persistent context at ${profileDir}...`);
+  console.log(
+    `Launching ${browser} with persistent context at ${profileDir}...`,
+  );
 
   const context = await chromium.launchPersistentContext(profileDir, {
     channel: config.channel,
@@ -214,7 +237,9 @@ async function main() {
     console.log(`LanguageModel availability: ${availability}`);
 
     if (availability === 'unavailable') {
-      console.error('Error: LanguageModel API is unavailable. Check browser flags and channel.');
+      console.error(
+        'Error: LanguageModel API is unavailable. Check browser flags and channel.',
+      );
       process.exitCode = 1;
       return;
     }

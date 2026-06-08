@@ -14,6 +14,7 @@
     "test-static-storybook": "npm exec nx test-static-storybook ngx-smart-components",
     "test-static-storybook-chrome": "cross-env JEST_PLAYWRIGHT_CONFIG=packages/ngx-smart-components/jest-playwright.chrome.cjs npm exec nx test-static-storybook-chrome ngx-smart-components",
     "test-static-storybook-edge": "cross-env JEST_PLAYWRIGHT_CONFIG=packages/ngx-smart-components/jest-playwright.edge.cjs npm exec nx test-static-storybook-edge ngx-smart-components",
+    "test-static-storybook-canary": "cross-env JEST_PLAYWRIGHT_CONFIG=packages/ngx-smart-components/jest-playwright.canary.cjs npm exec nx test-static-storybook-canary ngx-smart-components",
     "format": "npm exec nx format:write",
     "format:check": "npm exec nx format:check",
     "release": "npm exec nx release -- --projects=ngx-smart-components"

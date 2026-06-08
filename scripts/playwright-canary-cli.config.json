@@ -1,0 +1,26 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "userDataDir": "D:/projects/github/LayZeeDK/ngx-smart-components/.playwright-profiles/msedge-canary",
+    "launchOptions": {
+      "channel": "msedge-canary",
+      "headless": false,
+      "args": [
+        "--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI"
+      ],
+      "ignoreDefaultArgs": [
+        "--disable-field-trial-config",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion"
+      ]
+    }
+  },
+  "outputMode": "stdout",
+  "console": {
+    "level": "info"
+  },
+  "timeouts": {
+    "navigation": 60000
+  }
+}

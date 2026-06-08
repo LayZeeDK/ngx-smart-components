@@ -175,6 +175,19 @@
       "configurations": {
         "ci": {}
       }
+    },
+    "test-static-storybook-canary": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["static-storybook"],
+      "options": {
+        "env": {
+          "JEST_PLAYWRIGHT_CONFIG": "packages/ngx-smart-components/jest-playwright.canary.cjs"
+        },
+        "command": "wait-on http-get://127.0.0.1:6006/index.json --timeout 180000 && test-storybook -c packages/ngx-smart-components/.storybook --url=http://127.0.0.1:6006 --includeTags ai --testTimeout=120000 --maxWorkers=1"
+      },
+      "configurations": {
+        "ci": {}
+      }
     }
   }
 }
