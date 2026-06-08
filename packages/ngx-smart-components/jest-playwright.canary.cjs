@@ -6,7 +6,7 @@
 module.exports = {
   browsers: ['chromium'],
   launchType: 'PERSISTENT',
-  userDataDir: '.playwright-profiles/msedge-test-full',
+  userDataDir: '.playwright-profiles/msedge-ai-135239',
   launchOptions: {
     channel: 'msedge-canary',
     headless: false,
