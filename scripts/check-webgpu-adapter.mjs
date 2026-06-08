@@ -17,14 +17,16 @@ const result = await page.evaluate(async () => {
   if (!gpu) return { webgpu: false, reason: 'navigator.gpu is null' };
   const adapter = await gpu.requestAdapter();
   if (!adapter) return { webgpu: false, reason: 'requestAdapter() returned null' };
-  const info = await adapter.requestAdapterInfo();
+  let adapterInfo = {};
+  try {
+    const info = await adapter.requestAdapterInfo();
+    adapterInfo = { vendor: info.vendor, device: info.device, description: info.description };
+  } catch { adapterInfo = { note: 'requestAdapterInfo not available (API version)' }; }
   return {
     webgpu: true,
-    vendor: info.vendor,
-    device: info.device,
-    description: info.description,
+    ...adapterInfo,
     backend: adapter.isCompatibilityMode ? 'compatibility' : 'WebGPU',
-    limits: { maxBufferSize: adapter.limits.maxBufferSize },
+    maxBufferSize: adapter.limits?.maxBufferSize,
   };
 });
 
