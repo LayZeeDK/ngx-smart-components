@@ -33,14 +33,20 @@ const localState = {
 fs.writeFileSync(localStatePath, JSON.stringify(localState, null, 2), 'utf8');
 console.log('Seeded Local State with Aion flags');
 
-// Remove stale lock files that cause "Opening in existing session" error
-const profileLocks = [
-  path.join(config.userDataDir, 'lockfile'),
-  path.join(config.userDataDir, 'SingletonLock'),
-  path.join(config.userDataDir, 'SingletonSocket'),
-  path.join(config.userDataDir, 'SingletonCookie'),
-];
-profileLocks.forEach(p => { try { fs.unlinkSync(p); console.log('Removed lock:', p); } catch {} });
+// Remove ALL lock/singleton files that cause "Opening in existing session" error
+function removeLocks(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const stat = fs.statSync(full);
+    if (stat.isDirectory()) {
+      removeLocks(full);  // recurse into subdirs
+    } else if (/LOCK|Singleton|lockfile/i.test(name)) {
+      try { fs.unlinkSync(full); console.log('Removed lock:', full); } catch {}
+    }
+  }
+}
+removeLocks(config.userDataDir);
 
 const context = await chromium.launchPersistentContext(
   config.userDataDir,
@@ -91,6 +97,30 @@ while (Date.now() - start < MAX_MS) {
   }
 
   if (av === 'downloadable') {
+    // Wait for Edge component service to provision model files before calling create().
+    // Calling create() when model files don't exist crashes the renderer immediately.
+    const modelDir = path.join(config.userDataDir, 'EdgeLLMOnDeviceModel');
+    let modelSize = 0;
+    for (let i = 0; i < 20; i++) {  // wait up to 10 min (20 x 30s)
+      try {
+        const subdirs = fs.readdirSync(modelDir);
+        for (const sub of subdirs) {
+          const modelFile = path.join(modelDir, sub, 'model.onnx.data');
+          if (fs.existsSync(modelFile)) {
+            modelSize = fs.statSync(modelFile).size;
+            break;
+          }
+        }
+      } catch {}
+      if (modelSize > 100 * 1024 * 1024) break;  // > 100 MB = model provisioned
+      console.log(`[${Math.round((Date.now()-start)/1000)}s] waiting for model files... size: ${Math.round(modelSize/1024/1024)}MB`);
+      await page.waitForTimeout(30000);
+    }
+    if (modelSize < 100 * 1024 * 1024) {
+      console.log('Model files never appeared. Skipping create().');
+      continue;
+    }
+    console.log(`[${Math.round((Date.now()-start)/1000)}s] Model files present (${Math.round(modelSize/1024/1024)}MB). Starting create()...`);
     // Trigger create() non-blocking -- store status in browser window variable
     // so Node.js can poll for progress without blocking the event loop.
     console.log('\nAion model DOWNLOADABLE -- starting non-blocking create()...');

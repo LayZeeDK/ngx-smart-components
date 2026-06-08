@@ -14,10 +14,11 @@ module.exports = {
       // Enable Prompt API; Aion-1.0-Instruct activated via Local State flag
       // 'edge-llm-on-device-model-prerelease@1' seeded by bootstrap-ai-model.mjs.
       '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
-      // Disable GPU hardware entirely to prevent Adreno GPU driver crash during model load.
-      // Note: despite --disable-gpu, browser still renders via SwiftShader software.
+      // REQUIRED for model load: disabling GPU prevents Adreno GPU driver crash.
+      // Empirically verified: without --disable-gpu, model init crashes at 0% (WebGPU driver crash).
+      // With --disable-gpu: model stages via CPU, loads to 78% before renderer OOM.
       '--disable-gpu',
-      // Disable WebGPU API to force CPU-only ONNX Runtime inference.
+      // Disable WebGPU JS API to force ONNX Runtime CPU fallback path.
       '--disable-features=WebGPU,OnDeviceModelPerformanceParams,AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion',
     ],
     ignoreDefaultArgs: [
