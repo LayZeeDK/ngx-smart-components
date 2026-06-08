@@ -9,8 +9,12 @@ module.exports = {
     channel: 'msedge-dev',
     headless: false,
     args: [
-      // Edge Dev: enable all 4 supported Edge AI APIs
-      '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
+      // Enable Aion-1.0-Instruct (CPU-only) + Phi-4-mini. AIPromptAPIMultimodalInput
+      // and OnDeviceModelService route through the CPU model service, bypassing the
+      // Phi-4-mini VRAM check that fails on Qualcomm Adreno (shared RAM).
+      '--enable-features=AIPromptAPI,AIPromptAPIMultimodalInput,OnDeviceModelService,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
+      // Force CPU-only inference -- skip Adreno WebGPU graph compilation
+      '--disable-gpu',
       // Disable Edge-specific perf params AND re-add Playwright's defaults without OptimizationHints
       // in ONE flag (Chromium last-wins for duplicate --disable-features; do NOT split into two).
       '--disable-features=OnDeviceModelPerformanceParams,AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion',

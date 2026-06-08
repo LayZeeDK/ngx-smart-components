@@ -79,6 +79,25 @@ function seedLocalState(profileDir, flags) {
 }
 
 const BROWSER_CONFIGS = {
+  'msedge-canary': {
+    channel: 'msedge-canary',
+    gpuPage: 'edge://gpu',
+    args: [
+      // Aion-1.0-Instruct (CPU-only): available from 150.0.4070+.
+      // Aion uses its own CPU-only genai_config -- no --disable-gpu needed.
+      '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
+      `--disable-features=OnDeviceModelPerformanceParams,${DISABLE_FEATURES_WITHOUT_OPT_HINTS.replace('--disable-features=','')}`,
+    ],
+    flags: [
+      // Correct internal ID for "Enable prerelease on-device language model" flag.
+      // Scraped from edge://flags in Canary 150.0.4077.0 -- swaps backing model to Aion-1.0-Instruct.
+      'edge-llm-on-device-model-prerelease@1',
+      // Keep Phi-4-mini flag -- it gates the Prompt API surface; Aion flag overrides the model.
+      'edge-llm-prompt-api-for-phi-mini@1',
+      'edge-llm-on-device-model-performance-param@1',
+      'edge-llm-on-device-model-debug-logs@1',
+    ],
+  },
   'chrome-beta': {
     channel: 'chrome-beta',
     gpuPage: 'chrome://gpu',
@@ -92,12 +111,18 @@ const BROWSER_CONFIGS = {
     channel: 'msedge-dev',
     gpuPage: 'edge://gpu',
     args: [
-      '--enable-features=AIPromptAPI,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
+      // Enable Aion-1.0-Instruct (CPU-only) alongside Phi-4-mini.
+      // AIPromptAPIMultimodalInput + OnDeviceModelService route through CPU service,
+      // bypassing the Phi-4-mini VRAM check that fails on Qualcomm Adreno (shared RAM).
+      '--enable-features=AIPromptAPI,AIPromptAPIMultimodalInput,OnDeviceModelService,AISummarizationAPI,AIWriterAPI,AIRewriterAPI',
       `--disable-features=OnDeviceModelPerformanceParams,${DISABLE_FEATURES_WITHOUT_OPT_HINTS.replace('--disable-features=','')}`,
     ],
     flags: [
+      // Aion-1.0-Instruct (CPU-only; no VRAM requirement) -- available in 150.0.4070+.
+      // Silently ignored on earlier builds; try it anyway.
+      'edge-prerelease-on-device-language-model@1',
       'edge-llm-prompt-api-for-phi-mini@1',
-      'edge-llm-on-device-model-performance-param@3',
+      'edge-llm-on-device-model-performance-param@1',
       'edge-llm-on-device-model-debug-logs@1',
     ],
   },
