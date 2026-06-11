@@ -10,7 +10,7 @@ async (page) => {
     'smarttextarea-realai--real-ai-suggestion',
     'smarttextarea-realai--real-ai-tab-accept',
   ];
-  const prefix = 'Thank you for';
+  const prefix = 'Full-time employees have';
   const out = {};
 
   for (const id of stories) {
@@ -52,4 +52,4 @@ async (page) => {
     };
   }
   return JSON.stringify(out, null, 2);
-};
+}

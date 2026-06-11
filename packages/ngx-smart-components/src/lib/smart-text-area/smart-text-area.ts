@@ -59,7 +59,9 @@ type LMApi = {
         [style.left.px]="overlayLeft()"
         (mousedown)="acceptSuggestion($event)"
         (touchend)="acceptSuggestion($event)"
-      >{{ suggestion() }}</div>
+      >
+        {{ suggestion() }}
+      </div>
     }
   `,
   styles: `
@@ -143,8 +145,9 @@ export class SmartTextArea implements FormValueControl<string> {
   // has full DOM access, so treating the browser global as trusted is the correct
   // threat-model boundary. tryCreateSession returns null for undefined, so the
   // component degrades gracefully when the API is absent.
-  private readonly lmApi: LMApi | undefined =
-    (globalThis as Record<string, unknown>)['LanguageModel'] as LMApi | undefined;
+  private readonly lmApi: LMApi | undefined = (
+    globalThis as Record<string, unknown>
+  )['LanguageModel'] as LMApi | undefined;
 
   private readonly mediaMatcher = inject(MediaMatcher);
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -188,9 +191,7 @@ export class SmartTextArea implements FormValueControl<string> {
           return null;
         }
 
-        return getCaretOffsetFromOffsetParent(
-          this.textAreaRef().nativeElement,
-        );
+        return getCaretOffsetFromOffsetParent(this.textAreaRef().nativeElement);
       },
       write: (caretPosSignal) => {
         const caretPos = caretPosSignal();
@@ -359,6 +360,16 @@ export class SmartTextArea implements FormValueControl<string> {
           await tryCreateSession(this.lmApi, {
             initialPrompts,
             expectedOutputs: [{ type: 'text', languages: ['en'] }],
+            // Deterministic decoding for autocomplete, matching .NET Smart
+            // Components SmartTextArea (Temperature=0). The WICG Prompt API only
+            // exposes temperature + topK (no topP / penalties) and requires both
+            // to be set together; temperature 0 + topK 1 is greedy. A near-zero
+            // temperature also suppresses the chat-reply tendency of the
+            // instruct-tuned on-device model. (Qwen3-class models caution that
+            // greedy decoding can repeat on long generations; the single-sentence
+            // trim in parseResponse bounds the output, so it is safe here.)
+            temperature: 0,
+            topK: 1,
           }),
         );
 
@@ -411,7 +422,7 @@ export class SmartTextArea implements FormValueControl<string> {
 
       // Gate on liveness AND stale-value guard after prompt await.
       if (!this.destroyed && this.value() === valueAtCallTime) {
-        const parsed = parseResponse(raw);
+        const parsed = parseResponse(raw, textBefore);
 
         if (parsed) {
           this._suggestion.set(parsed);

@@ -80,7 +80,9 @@ export function buildInitialPrompts(
       .slice(0, MAX_USER_PHRASES)
       .map((p) => '- ' + sanitizeStructural(p).slice(0, MAX_PHRASE_CHARS))
       .join('\n');
-    systemContent += '\nAlways try to use variations on the following phrases as part of the predictions:\n' + list;
+    systemContent +=
+      '\nAlways try to use variations on the following phrases as part of the predictions:\n' +
+      list;
   }
 
   return [
@@ -147,14 +149,43 @@ export function buildUserTurn(
 }
 
 /**
+ * Index of the first sentence-ending punctuation ('.', '?', '!') that is
+ * immediately followed by a space, or -1 if none. Punctuation NOT followed by a
+ * space (a URL dot, a decimal point, or the very end of the string) is ignored,
+ * so URLs and terminal periods survive. Mirrors the .NET SmartTextArea trim.
+ */
+function firstSentenceEndIndex(text: string): number {
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if ((ch === '.' || ch === '?' || ch === '!') && text[i + 1] === ' ') {
+      return i;
+    }
+  }
+
+  return -1;
+}
+
+/**
  * Parses a raw model response into suggestion text.
  *
- * On-device models (Phi-4-mini, Gemini Nano) may ignore stop sequences,
- * returning raw markers. This function strips them defensively.
+ * On-device models (Aion-1.0-Instruct, Phi-4-mini, Gemini Nano) may ignore stop
+ * sequences, returning raw markers. This function strips them defensively.
+ *
+ * Mirrors the .NET Smart Components SmartTextArea response handling
+ * (SmartTextAreaInference.GetInsertionSuggestionAsync): the WICG Prompt API has
+ * no stopSequences option, so END_INSERTION/NEED_INFO are emulated here, the
+ * suggestion is trimmed after the first sentence (the model is unlikely to avoid
+ * inventing a new train of thought beyond it), and a leading space is dropped when
+ * the text before the cursor already ends in one (avoids a double space).
  *
  * Returns '' for NO_PREDICTION, NEED_INFO, or any malformed output.
+ *
+ * @param raw The raw model response.
+ * @param textBefore The text immediately before the cursor (drives the
+ *   leading-space rule). Defaults to '' so existing callers/tests still work.
  */
-export function parseResponse(raw: string): string {
+export function parseResponse(raw: string, textBefore = ''): string {
   if (!raw) {
     return '';
   }
@@ -168,23 +199,34 @@ export function parseResponse(raw: string): string {
     return '';
   }
 
-  if (raw.length > 4 && raw.startsWith('OK:[')) {
-    const text = raw.slice(4);
-    const endMarker = text.indexOf(']END_INSERTION');
-
-    if (endMarker >= 0) {
-      return sanitizeStructural(text.slice(0, endMarker)).slice(0, MAX_SUGGESTION_CHARS);
-    }
-
-    // Defensive: model may have dropped the stop sequence -- strip at first ]
-    const firstBracket = text.indexOf(']');
-
-    if (firstBracket >= 0) {
-      return sanitizeStructural(text.slice(0, firstBracket)).slice(0, MAX_SUGGESTION_CHARS);
-    }
-
-    return sanitizeStructural(text).slice(0, MAX_SUGGESTION_CHARS);
+  if (!(raw.length > 4 && raw.startsWith('OK:['))) {
+    return '';
   }
 
-  return '';
+  const text = raw.slice(4);
+  const endMarker = text.indexOf(']END_INSERTION');
+  // Defensive: model may have dropped the stop sequence -- fall back to first ].
+  const firstBracket = text.indexOf(']');
+  const extracted =
+    endMarker >= 0
+      ? text.slice(0, endMarker)
+      : firstBracket >= 0
+        ? text.slice(0, firstBracket)
+        : text;
+
+  let suggestion = sanitizeStructural(extracted);
+
+  // Trim after the first sentence to avoid a rambled second sentence.
+  const sentenceEnd = firstSentenceEndIndex(suggestion);
+
+  if (sentenceEnd >= 0) {
+    suggestion = suggestion.slice(0, sentenceEnd + 1);
+  }
+
+  // Drop a leading space if the cursor is already preceded by one.
+  if (textBefore.length > 0 && textBefore.endsWith(' ')) {
+    suggestion = suggestion.replace(/^ +/, '');
+  }
+
+  return suggestion.slice(0, MAX_SUGGESTION_CHARS);
 }

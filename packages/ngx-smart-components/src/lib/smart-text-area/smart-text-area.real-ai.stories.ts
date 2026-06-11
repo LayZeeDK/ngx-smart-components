@@ -52,19 +52,27 @@ async function isRealAIAvailable(): Promise<boolean> {
   );
 }
 
-// Word-boundary prompt + role-specific phrases reliably elicit a real completion
-// from Aion-1.0-Instruct. A mid-word prefix (e.g. "Thank you for cont") makes the
-// model return NO_PREDICTION -- it only completes at confident word boundaries.
-const TYPED_PREFIX = 'Thank you for';
+// Mirrors the .NET Smart Components SmartTextArea "Basic" sample (HR administrator).
+// The agent types the START of a declarative sentence they are authoring, and the
+// model completes THEIR OWN sentence -- e.g. "Full-time employees have" ->
+// " 28 days paid vacation per year, ...". This is the use case the real model
+// handles well: a declarative phrase-starter that matches a userPhrase. A
+// conversational opener ("Thank you for") instead invites the instruct-tuned model
+// to reply ("you're welcome!"), so it is deliberately avoided.
+const USER_ROLE = 'HR administrator replying to an employee enquiry';
+const USER_PHRASES = [
+  'Thankyou for your message.',
+  'Full-time employees have 28 days paid vacation per year.',
+  'Full details about the vacation policy can be found at https://example.com/policies/vacation',
+  'If you have further questions, you can always email us at hr@example.com or ask your manager.',
+  'Could you provide further details about NEED_INFO',
+];
+const TYPED_PREFIX = 'Full-time employees have';
 
 export const RealAISuggestion: Story = {
   args: {
-    userRole: 'Customer service agent',
-    userPhrases: [
-      'Thank you for contacting us',
-      'I will look into that for you',
-      'I apologize for the inconvenience',
-    ],
+    userRole: USER_ROLE,
+    userPhrases: USER_PHRASES,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -106,12 +114,8 @@ export const RealAISuggestion: Story = {
 
 export const RealAITabAccept: Story = {
   args: {
-    userRole: 'Customer service agent',
-    userPhrases: [
-      'Thank you for contacting us',
-      'I will look into that for you',
-      'I apologize for the inconvenience',
-    ],
+    userRole: USER_ROLE,
+    userPhrases: USER_PHRASES,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
